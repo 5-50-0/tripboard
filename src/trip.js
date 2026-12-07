@@ -1,0 +1,339 @@
+import {
+  h, ic, flap, tripDays, status, today, diffDays, md, mdw, ymd, won, fmtAmt, krw, rate, num, BK, bkCat, tripCats, allCats,
+  isGroup, people, pName, payerOf, settleData, shortName, haversine, toast, gmapsUrl,
+} from './util.js';
+import { D, saveTrip } from './fb.js';
+import { R, go, rerender } from './router.js';
+import { seg, boardhead, fab, iconbtn, checkbox } from './ui.js';
+import { editItem, editStop, editBooking, editExpense, editPot, editDayNote, infoTab } from './forms.js';
+import { makeMap, numIcon, ROUTE_COLORS, whenAttached, L } from './map.js';
+import { destText, airport } from './geo.js';
+
+/* ---------- timeline model ---------- */
+function legs(b) {
+  const a = [{ title: b.title, from: b.from, to: b.to, startDate: b.startDate, startTime: b.startTime, endDate: b.endDate, endTime: b.endTime }];
+  if (b.round && b.ret) a.push(Object.assign({}, b.ret, { title: b.ret.title || b.title }));
+  return a;
+}
+export { legs };
+function bookingEvents(t, day) {
+  const ev = [];
+  for (const b of t.bookings || []) {
+    const L0 = BK[b.type] || BK.etc;
+    if (b.type === 'flight' || b.type === 'train') {
+      for (const lg of legs(b)) {
+        if (lg.startDate === day) ev.push({ kind: 'bk', b, at: lg.from, time: lg.startTime || '', label: lg.from ? `${lg.from} 출발` : `${lg.title || L0.n} 출발`, line: [lg.title, lg.to ? `${lg.to}행` : ''].filter(Boolean).join(' · ') });
+        const ed = lg.endDate || lg.startDate;
+        if (ed === day && (lg.endTime || ed !== lg.startDate)) ev.push({ kind: 'bk', b, at: lg.to, time: lg.endTime || '', label: lg.to ? `${lg.to} 도착` : `${lg.title || L0.n} 도착`, line: lg.title || '' });
+      }
+    } else if (b.type === 'stay') { /* not in timeline */ }
+    else if (b.type === 'car') {
+      if (b.startDate === day) ev.push({ kind: 'bk', b, time: b.startTime || '', label: `렌터카 인수${b.title ? ' · ' + b.title : ''}`, line: b.from || '' });
+      if (b.endDate === day && b.endDate !== b.startDate) ev.push({ kind: 'bk', b, time: b.endTime || '', label: '렌터카 반납', line: b.to || '' });
+    } else if (b.startDate === day) ev.push({ kind: 'bk', b, time: b.startTime || '', label: b.title || L0.n, line: (b.place && b.place.name) || '' });
+  }
+  return ev;
+}
+export function dayEntries(t, day) {
+  const out = []; let seq = 0;
+  for (const e of bookingEvents(t, day)) {
+    if (e.b.type !== 'tour') { out.push(Object.assign(e, { rank: 1, seq: seq++ })); continue; }
+    const b = e.b; const stops = b.stops || [];
+    let cur = b.startTime || (stops.find((x) => x.time) || {}).time || '';
+    out.push({ kind: 'tourhead', b, time: cur, rank: 0, seq: seq++ });
+    for (const st of stops) { if (st.time) cur = st.time; out.push({ kind: 'tourstop', b, st, time: cur, rank: 0, seq: seq++ }); }
+  }
+  for (const i of (t.items || []).filter((i) => i.day === day)) out.push({ kind: 'item', i, time: i.time || '', rank: 1, seq: seq++ });
+  return out.sort((a, b) => (a.time || '99').localeCompare(b.time || '99') || a.rank - b.rank || a.seq - b.seq);
+}
+const daySpend = (t, day) => (t.expenses || []).filter((e) => e.bucket === 'day' && e.day === day).reduce((s, e) => s + krw(t, e.amount, e.currency), 0);
+
+/* ---------- shell ---------- */
+const TABS = [['plan', '일정'], ['book', '예약'], ['money', '경비'], ['route', '루트'], ['info', '정보']];
+export function viewTrip(id, tab) {
+  const t = D.trips.get(id);
+  if (!t) return h('div', { class: 'page' }, h('div', { class: 'top' }, iconbtn('back', '뒤로', () => go('#/')), h('h1', null, D.ready ? '' : '')));
+  const wrap = h('div', { class: 'tripwrap', style: t.accent ? `--am:${t.accent};--amt:${t.accent}` : '' },
+    h('div', { class: 'top' }, iconbtn('back', '홈', () => go('#/')), h('h1', null, t.title || destText(t) || '여행')),
+    h('nav', { class: 'tabs', role: 'tablist', 'aria-label': '여행 메뉴' }, TABS.map(([k, l]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === k), onclick: () => go(`#/trip/${t.id}/${k}`, true) }, l))));
+  const body = tab === 'book' ? tabBook(t) : tab === 'money' ? tabMoney(t) : tab === 'route' ? tabRoute(t) : tab === 'info' ? infoTab(t) : tabPlan(t);
+  wrap.append(body);
+  return wrap;
+}
+
+/* day strip */
+function dayStrip(t, sel, onPick) {
+  const days = tripDays(t); const T = today();
+  const bar = h('div', { class: 'days', role: 'group', 'aria-label': '날짜' }, days.map((d, i) => {
+    const on = d === sel;
+    return h('button', { type: 'button', class: d === T ? 'today' : '', 'aria-pressed': String(on), 'aria-label': `DAY ${i + 1} ${md(d)}`, onclick: () => onPick(d) },
+      on ? flap(String(i + 1), 'am', 15) : h('b', null, String(i + 1)), h('span', { class: 'tnum' }, md(d)));
+  }));
+  requestAnimationFrame(() => {
+    const cur = bar.querySelector('[aria-pressed="true"]');
+    if (cur) { bar.style.scrollBehavior = 'auto'; if (R.state.stripX != null) bar.scrollLeft = R.state.stripX; bar.style.scrollBehavior = ''; const target = Math.max(0, cur.offsetLeft - bar.offsetLeft - (bar.clientWidth - cur.offsetWidth) / 2); bar.scrollTo({ left: target, behavior: R.state.stripX != null ? 'smooth' : 'auto' }); }
+  });
+  bar.addEventListener('click', () => { R.state.stripX = bar.scrollLeft; });
+  bar.addEventListener('wheel', (e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); bar.scrollLeft += e.deltaY; } }, { passive: false });
+  return bar;
+}
+function selDay(t) {
+  const days = tripDays(t);
+  let d = R.state.day; if (!d || !days.includes(d)) d = status(t) === 'ongoing' ? today() : days[0];
+  R.state.day = d; return d;
+}
+
+/* ---------- plan ---------- */
+function timeFlap(time, color) { return time ? flap(time, color, 15) : flap('--:--', 'mu', 15); }
+function subText(o, extra) {
+  const bits = [];
+  if (extra) bits.push(extra);
+  if (o.stars) bits.push('★'.repeat(o.stars));
+  if (o.review) bits.push(o.review);
+  return bits.join(' · ');
+}
+function planRows(t, day) {
+  const ents = dayEntries(t, day);
+  const rows = [h('li', { class: 'bh', 'aria-hidden': 'true' }, h('span', null, '시각'), h('span', null, '일정'))];
+  for (const e of ents) {
+    if (e.kind === 'tourhead') {
+      const b = e.b;
+      rows.push(h('li', null, h('button', { type: 'button', class: 'brow tour tourhead', onclick: () => editBooking(t, b) }, h('span', null, flap('투어', 'am', 13)),
+        h('span', { class: 'ti' }, h('b', null, b.title || '투어'), subText(b, b.place && b.place.name ? b.place.name : '') ? h('small', null, subText(b, b.place && b.place.name ? b.place.name : '')) : null), h('span'))));
+    } else if (e.kind === 'tourstop') {
+      const st = e.st; const s = subText(st, st.place && st.place.name && st.place.name !== st.name ? st.place.name : '');
+      rows.push(h('li', null, h('button', { type: 'button', class: 'brow tour', onclick: () => editStop(t, e.b, st, day) }, h('span', null, timeFlap(st.time, 'am')),
+        h('span', { class: 'ti' }, h('b', null, st.name), s ? h('small', null, s) : null), h('span'))));
+    } else if (e.kind === 'bk') {
+      const b = e.b; const line = [e.line, b.code ? `예약 ${b.code}` : ''].filter(Boolean).join(' · ');
+      rows.push(h('li', null, h('button', { type: 'button', class: 'brow', onclick: () => editBooking(t, b) }, h('span', null, timeFlap(e.time, 'am')),
+        h('span', { class: 'ti' }, h('b', null, e.label), line ? h('small', null, line) : null), h('span'))));
+    } else {
+      const it = e.i; const p = it.place && it.place.name && it.place.name !== it.title ? it.place.name : '';
+      const s = subText(it, p);
+      rows.push(h('li', null, h('button', { type: 'button', class: 'brow', onclick: () => editItem(t, it) }, h('span', null, timeFlap(it.time, 'tx')),
+        h('span', { class: 'ti' }, h('b', null, it.title || (it.place && it.place.name) || '일정'), s ? h('small', null, s) : null), h('span'))));
+    }
+  }
+  if (!ents.length) rows.push(h('li', { class: 'empty-row' }, '—'));
+  return h('ol', { class: 'board' }, rows);
+}
+function expenseRow(t, e) {
+  const grp = isGroup(t); const payer = grp ? payerOf(t, e) : null;
+  const sub = [e.memo, grp ? pName(t, payer) + ' 결제' : ''].filter(Boolean).join(' · ');
+  return h('button', { type: 'button', class: 'xrow' + (grp && e.settled ? ' done' : ''), 'data-id': e.id, onclick: (ev) => { if (ev.currentTarget.parentNode._dragged) return; editExpense(t, e); } },
+    h('span', null, flap(e.category || '기타', 'tx', 13)),
+    h('span', { class: 'ti' }, h('b', null, e.title || e.category || '—'), sub ? h('small', null, sub) : null),
+    h('span', { class: 'amt' }, h('b', null, won(krw(t, e.amount, e.currency))), e.currency && e.currency !== 'KRW' ? h('small', null, fmtAmt(e.amount, e.currency)) : null));
+}
+function enableReorder(list, onDone) {
+  let timer = null, drag = null, sx = 0, sy = 0;
+  const rows = () => [...list.querySelectorAll('.xrow')];
+  const end = (commit) => {
+    clearTimeout(timer); timer = null;
+    document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
+    if (!drag) return; const el = drag.el; el.classList.remove('dragging'); el.style.transform = ''; drag = null;
+    if (commit) { list._dragged = true; setTimeout(() => { list._dragged = false; }, 400); const ids = rows().map((r) => r.dataset.id); if (ids.join() !== list._orig) onDone(ids); }
+  };
+  const move = (e) => {
+    if (!drag) { if (Math.abs(e.clientX - sx) > 8 || Math.abs(e.clientY - sy) > 8) { clearTimeout(timer); timer = null; } return; }
+    e.preventDefault(); const el = drag.el; const dy = e.clientY - drag.y0; el.style.transform = `translateY(${dy}px)`;
+    for (const r of rows().filter((r) => r !== el)) {
+      const b = r.getBoundingClientRect(), m = b.top + b.height / 2;
+      if (dy < 0 && e.clientY < m && r.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) { list.insertBefore(el, r); drag.y0 = e.clientY; el.style.transform = ''; break; }
+      if (dy > 0 && e.clientY > m && r.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING) { list.insertBefore(el, r.nextSibling); drag.y0 = e.clientY; el.style.transform = ''; break; }
+    }
+  };
+  const up = () => end(true);
+  list.addEventListener('pointerdown', (e) => {
+    const el = e.target.closest('.xrow'); if (!el || e.button > 0) return; sx = e.clientX; sy = e.clientY;
+    document.addEventListener('pointermove', move, { passive: false }); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
+    timer = setTimeout(() => { list._orig = rows().map((r) => r.dataset.id).join(); drag = { el, y0: sy }; el.classList.add('dragging'); if (navigator.vibrate) try { navigator.vibrate(15); } catch (_) { /* */ } }, 380);
+  });
+  list.addEventListener('touchmove', (e) => { if (drag) e.preventDefault(); }, { passive: false });
+  list.addEventListener('contextmenu', (e) => { if (drag || timer) e.preventDefault(); });
+}
+function spendList(t, day) {
+  const ex = (t.expenses || []).filter((e) => e.bucket === 'day' && e.day === day);
+  const list = h('div', null, ex.length ? ex.map((e) => expenseRow(t, e)) : h('div', { class: 'empty-row' }, '—'));
+  if (ex.length > 1) enableReorder(list, (order) => {
+    const pos = []; (t.expenses || []).forEach((e, i) => { if (e.bucket === 'day' && e.day === day) pos.push(i); });
+    const byId = new Map(ex.map((e) => [e.id, e])); const arr = t.expenses.slice(); order.forEach((id, k) => { arr[pos[k]] = byId.get(id); }); t.expenses = arr; saveTrip(t);
+  });
+  return list;
+}
+function tabPlan(t) {
+  const days = tripDays(t); if (!days.length) return h('div', { class: 'empty-row' }, '—');
+  const day = selDay(t); const idx = days.indexOf(day);
+  const ents = dayEntries(t, day); const nItems = ents.filter((e) => e.kind !== 'tourstop').length;
+  const spent = daySpend(t, day); const nEx = (t.expenses || []).filter((e) => e.bucket === 'day' && e.day === day).length;
+  const dtab = R.state.dayTab || 'plan';
+  const note = (t.dayNotes || {})[day];
+  return h('div', null,
+    dayStrip(t, day, (d) => { R.state.day = d; rerender(); }),
+    h('div', { class: 'dayhead' }, h('button', { type: 'button', class: 'lab' + (note ? '' : ' empty'), onclick: () => editDayNote(t, day) }, note || `DAY ${idx + 1} · ${mdw(day)}`),
+      h('div', { class: 'acts' }, h('button', { type: 'button', class: 'btn sm', onclick: () => editItem(t, null, day) }, '+ 일정'), h('button', { type: 'button', class: 'btn sm', onclick: () => editExpense(t, null, { bucket: 'day', day }) }, '+ 지출'))),
+    h('div', { class: 'dayseg' }, seg([['plan', `일정 ${nItems}`], ['spend', nEx ? `지출 ${won(spent)}` : '지출']], dtab, (k) => { R.state.dayTab = k; rerender(); }, 'big')),
+    h('div', { class: 'daycols' },
+      h('section', { style: dtab === 'spend' ? 'display:none' : '' }, planRows(t, day)),
+      h('section', { class: 'spendcol', style: dtab === 'spend' ? 'display:block' : '' }, h('div', { class: 'spendhead', style: 'margin-bottom:4px' }, boardhead('지출', 'gr', won(spent))), spendList(t, day))));
+}
+
+/* ---------- bookings ---------- */
+export const iata = (s) => { const m = (s || '').match(/\(([A-Z]{3})\)/) || (s || '').match(/^([A-Z]{3})$/); return m ? m[1] : null; };
+function legView(lg) {
+  const a = iata(lg.from), b = iata(lg.to);
+  const side = (code, name, d, tm, right) => h('div', null, code ? flap(code, 'tx', 22) : h('span', { class: 'nm' }, name || '—'), h('small', null, `${mdw(d)}`), tm ? flap(tm, 'am', 13) : null);
+  return h('div', { class: 'leg' }, side(a, lg.from, lg.startDate, lg.startTime), ic('plane', 20, 1.8), side(b, lg.to, lg.endDate || lg.startDate, lg.endTime, true));
+}
+function ticket(t, b) {
+  const L0 = BK[b.type] || BK.etc; const parts = [];
+  if (b.type === 'flight' || b.type === 'train' || b.type === 'car') {
+    const L2 = b.type === 'car' ? [legs(b)[0]] : legs(b);
+    L2.forEach((lg, i) => { if (L2.length > 1) parts.push(h('div', { class: 'legl' }, i ? '오는 편' : '가는 편')); parts.push(legView(lg)); });
+  } else if (b.type === 'stay') {
+    const n = b.endDate && b.startDate ? diffDays(b.startDate, b.endDate) : 0;
+    parts.push(h('div', { class: 'line' }, `${mdw(b.startDate)} – ${mdw(b.endDate)}${n > 0 ? ` · ${n}박` : ''}${b.place && b.place.name && b.place.name !== b.title ? ' · ' + b.place.name : ''}`));
+  } else if (b.type === 'tour') {
+    parts.push(h('div', { class: 'line' }, `${mdw(b.startDate)}${b.startTime ? ' ' + b.startTime : ''}${(b.stops || []).length ? ' · ' + b.stops.map((x) => x.name).join(' → ') : ''}`));
+  } else parts.push(h('div', { class: 'line' }, `${mdw(b.startDate)}${b.startTime ? ' ' + b.startTime : ''}${b.place && b.place.name ? ' · ' + b.place.name : ''}`));
+  const foot = b.code ? h('div', { class: 'tf' }, h('span', null, '예약번호 ', h('b', null, b.code)),
+    h('span', { class: 'cp', role: 'button', tabindex: '0', onclick: (e) => { e.stopPropagation(); navigator.clipboard && navigator.clipboard.writeText(b.code).then(() => toast('예약번호를 복사했어요'), () => toast(b.code)); } }, '복사')) : null;
+  return h('li', null, h('div', { class: 'ticket', role: 'button', tabindex: '0', onclick: () => editBooking(t, b), onkeydown: (e) => { if (e.key === 'Enter') editBooking(t, b); } },
+    h('div', { class: 'th' }, flap(L0.n, 'am', 12), h('b', null, b.title || L0.n), b.amount ? h('span', { class: 'amt' }, fmtAmt(b.amount, b.currency || 'KRW')) : null), parts, foot));
+}
+function tabBook(t) {
+  const all = (t.bookings || []).slice().sort((a, b) => ((a.startDate || '') + (a.startTime || '')).localeCompare((b.startDate || '') + (b.startTime || '')));
+  const types = Object.keys(BK).filter((k) => all.some((b) => b.type === k)); let f = R.state.bkf || 'all'; if (f !== 'all' && !types.includes(f)) f = 'all';
+  const list = f === 'all' ? all : all.filter((b) => b.type === f);
+  const chips = all.length ? h('div', { class: 'chipbar pills mono' }, [['all', `전체 ${all.length}`], ...types.map((k) => [k, `${BK[k].n} ${all.filter((b) => b.type === k).length}`])].map(([k, l]) =>
+    h('button', { type: 'button', class: 'pill', 'aria-pressed': String(f === k), onclick: () => { R.state.bkf = k; rerender(); } }, l))) : null;
+  return h('div', null, chips, h('ul', { class: 'tickets' }, list.map((b) => ticket(t, b))), fab('예약 추가', () => editBooking(t, null)));
+}
+
+/* ---------- money ---------- */
+export function moneyData(t) {
+  const pre = [];
+  for (const b of t.bookings || []) if (+b.amount && !b.noExpense) pre.push({ auto: true, b, cat: bkCat(t, b), title: b.title || (BK[b.type] || BK.etc).n, amount: +b.amount, currency: b.currency || 'KRW', memo: b.memo });
+  for (const e of t.expenses || []) if (e.bucket !== 'day') pre.push({ e, cat: e.category, title: e.title, amount: +e.amount, currency: e.currency, memo: e.memo });
+  const day = (t.expenses || []).filter((e) => e.bucket === 'day').map((e) => ({ e, cat: e.category, title: e.title, amount: +e.amount, currency: e.currency, day: e.day, memo: e.memo }));
+  const sum = (a) => a.reduce((s, x) => s + krw(t, x.amount, x.currency), 0);
+  return { pre, day, preT: sum(pre), dayT: sum(day) };
+}
+function receipt(t, D0) {
+  const days = tripDays(t); const total = D0.preT + D0.dayT;
+  const byCat = allCats(t).map((c) => ({ c, v: [...D0.pre, ...D0.day].filter((x) => x.cat === c).reduce((s, x) => s + krw(t, x.amount, x.currency), 0) })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v);
+  const rl = (a, b, cls = '') => h('div', { class: 'rl ' + cls }, h('span', null, a), h('span', { class: 'tnum' }, b));
+  const n = people(t).length;
+  return h('div', { class: 'receipt' }, h('div', { class: 'zig top', 'aria-hidden': 'true' }),
+    h('article', null,
+      h('p', { class: 'rt' }, t.title || '여행'), h('p', { class: 'rs' }, `${ymd(t.start)} – ${md(t.end)} · ${n}명`),
+      h('hr'), byCat.length ? byCat.map((x) => rl(x.c, num(x.v))) : rl('—', '0'), h('hr'),
+      rl('① 여행 전체 경비', num(D0.preT), 'sm'), rl('② 일자별 사용 경비', num(D0.dayT), 'sm'),
+      h('hr', { class: 'dbl' }), rl('총 경비', won(total), 'big'), rl('1일 평균 (②)', num(days.length ? D0.dayT / days.length : 0), 'sm'),
+      n > 1 ? rl(`1인당 (${n}명)`, num(total / n), 'sm') : null,
+      h('hr'), days.map((d, i) => { const v = daySpend(t, d); return v ? h('button', { type: 'button', class: 'rl btn', onclick: () => { R.state.day = d; R.state.dayTab = 'spend'; go(`#/trip/${t.id}/plan`, true); } }, h('span', null, `DAY ${i + 1} ${md(d)}`), h('span', { class: 'tnum' }, num(v))) : null; }),
+      h('div', { class: 'barcode', 'aria-hidden': 'true' })),
+    h('div', { class: 'zig', 'aria-hidden': 'true' }));
+}
+function ledger(t, D0) {
+  const days = tripDays(t); const grp = isGroup(t);
+  const row = (x) => {
+    const o = x.e || x.b; const sub = [x.memo, grp ? pName(t, payerOf(t, o)) + ' 결제' : ''].filter(Boolean).join(' · ');
+    return h('button', { type: 'button', class: 'xrow' + (grp && o.settled ? ' done' : ''), onclick: () => (x.auto ? editBooking(t, x.b) : editExpense(t, x.e)) },
+      h('span', null, flap(x.cat || '기타', 'tx', 13)), h('span', { class: 'ti' }, h('b', null, x.title || '—'), sub ? h('small', null, sub) : null),
+      h('span', { class: 'amt' }, h('b', null, won(krw(t, x.amount, x.currency))), x.currency && x.currency !== 'KRW' ? h('small', null, fmtAmt(x.amount, x.currency)) : null));
+  };
+  const gh = (label, amt, kind) => [h('div', { class: 'grouphead' }, h('span', null, h('i', { class: 'dot ' + kind }), label), flap(num(amt), kind, 13)),
+    h('div', { class: 'xh', 'aria-hidden': 'true' }, h('span', null, '항목'), h('span', null, '내용'), h('span', null, '금액'))];
+  const out = [gh('여행 전체 경비', D0.preT, 'am'), D0.pre.length ? D0.pre.map(row) : h('div', { class: 'empty-row' }, '—')];
+  days.forEach((d, i) => { const arr = D0.day.filter((x) => x.day === d); if (arr.length) out.push(gh(`DAY ${i + 1} · ${md(d)}`, daySpend(t, d), 'gr'), arr.map(row)); });
+  const stray = D0.day.filter((x) => !days.includes(x.day)); if (stray.length) out.push(gh('기간 밖', stray.reduce((s, x) => s + krw(t, x.amount, x.currency), 0), 'gr'), stray.map(row));
+  return h('div', { class: 'ledger' }, out);
+}
+function settleView(t) {
+  const G = settleData(t);
+  const card = h('div', { class: 'card' }, h('span', { class: 'k' }, '보낼 돈'),
+    G.transfers.length ? G.transfers.map((x) => h('div', null, h('div', { class: 'transfer' }, pName(t, x.from), ic('arrow', 20, 2.2), pName(t, x.to)), h('div', { style: 'margin-top:8px' }, flap(num(x.v), 'am', 24))))
+      : h('div', { class: 'transfer' }, '0'));
+  const rows = h('ul', { class: 'ptable' }, h('li', { class: 'hd', 'aria-hidden': 'true' }, h('b', { style: 'font-size:11px;font-weight:400' }, '이름'), h('span', null, '직접 낸 돈'), h('span', null, '부담할 몫'), h('span', null, '받을/줄 돈')),
+    G.P.map((p) => h('li', null, h('b', null, p.name), h('span', null, num(G.paid[p.id] + G.contrib[p.id])), h('span', null, num(G.share[p.id])),
+      h('span', { class: G.net[p.id] > 0.5 ? 'plus' : G.net[p.id] < -0.5 ? 'minus' : '' }, (G.net[p.id] > 0.5 ? '+' : G.net[p.id] < -0.5 ? '−' : '') + num(Math.abs(G.net[p.id]))))));
+  const open = G.open; const left = open.filter((x) => !x.settled).length;
+  const cks = h('ul', { class: 'board' }, open.length ? open.map((x) => {
+    const sp = x.o.split || { mode: 'all' }; const n = sp.mode === 'some' ? (sp.ids || []).length || people(t).length : people(t).length;
+    return h('li', { class: 'ckrow' }, checkbox(x.settled, null, (v) => { x.o.settled = v; saveTrip(t); }),
+      h('span', { class: 'ti' }, h('b', null, x.o.title || '—'), h('small', null, `${pName(t, x.payer)} 결제 · ${sp.mode === 'custom' ? '금액 직접' : '1/' + n}`)), h('b', null, won(x.a)));
+  }) : h('li', { class: 'empty-row' }, '—'));
+  const potRows = (t.pot || []).map((c) => h('button', { type: 'button', class: 'xrow', onclick: () => editPot(t, c) }, h('span', null, flap(shortName(pName(t, c.person)), 'tx', 13)), h('span', { class: 'ti' }, h('b', null, c.memo || '공금')),
+    h('span', { class: 'amt' }, h('b', null, won(krw(t, c.amount, c.currency))), c.currency !== 'KRW' ? h('small', null, fmtAmt(c.amount, c.currency)) : null)));
+  return h('div', null, card,
+    h('section', { class: 'sec' }, boardhead('사람별', 'gr'), rows),
+    h('section', { class: 'sec' }, boardhead('정산할 항목', 'am', left ? `${left}건 남음` : ''), cks),
+    h('section', { class: 'sec', style: 'margin-bottom:24px' }, boardhead('공금', 'mu', G.cT ? `남은 돈 ${won(G.left)}` : ''), potRows, h('button', { type: 'button', class: 'btn sm', style: 'margin-top:10px', onclick: () => editPot(t, null) }, '+ 공금 넣기')));
+}
+function tabMoney(t) {
+  const D0 = moneyData(t); const grp = isGroup(t);
+  let m = R.state.money || 'receipt'; if (m === 'settle' && !grp) m = 'receipt';
+  const missing = [...new Set([...D0.pre, ...D0.day].map((x) => x.currency).filter((c) => c && c !== 'KRW' && !rate(t, c)))];
+  const items = [['receipt', '영수증'], ['list', '내역']]; if (grp) items.push(['settle', '정산']);
+  return h('div', null,
+    missing.length ? h('button', { type: 'button', class: 'banner', onclick: () => go(`#/trip/${t.id}/info`, true) }, `환율 없음 · ${missing.join(', ')}`) : null,
+    h('div', { class: 'moneyseg' }, seg(items, m, (k) => { R.state.money = k; rerender(); }, 'big')),
+    m === 'receipt' ? receipt(t, D0) : m === 'list' ? ledger(t, D0) : settleView(t),
+    m !== 'settle' ? fab('지출 추가', () => editExpense(t, null, { bucket: status(t) === 'planned' ? 'pre' : 'day', day: status(t) === 'ongoing' ? today() : t.start })) : null);
+}
+
+/* ---------- route ---------- */
+export function routePoints(t, day) {
+  const pts = [];
+  for (const e of dayEntries(t, day)) {
+    if (e.kind === 'tourhead') { const pl = e.b.place; if (pl && pl.lat != null) pts.push({ name: pl.name || e.b.title, lat: +pl.lat, lng: +pl.lng, time: e.time, tour: e.b.id }); continue; }
+    if (e.kind === 'tourstop') { const st = e.st; if (st.place && st.place.lat != null) pts.push({ name: st.name, lat: +st.place.lat, lng: +st.place.lng, time: st.time, tour: e.b.id }); continue; }
+    if (e.kind === 'item') { const pl = e.i.place; if (pl && pl.lat != null) pts.push({ name: e.i.title || pl.name, lat: +pl.lat, lng: +pl.lng, time: e.time }); continue; }
+    if (e.kind === 'bk') {
+      const b = e.b; let pl = null;
+      if (b.type === 'flight') { const a = airport(e.at); if (a) pl = { lat: a.lat, lng: a.lng }; }
+      if (b.type === 'etc' || b.type === 'car') pl = b.place;
+      if (pl && pl.lat != null) pts.push({ name: e.label, lat: +pl.lat, lng: +pl.lng, time: e.time });
+    }
+  }
+  for (const b of t.bookings || []) if (b.type === 'stay' && b.place && b.place.lat != null && b.startDate <= day && day < (b.endDate || b.startDate)) {
+    if (!pts.length || pts[pts.length - 1].name !== b.title) pts.push({ name: b.title || b.place.name, lat: +b.place.lat, lng: +b.place.lng, time: '', stay: true });
+  }
+  return pts;
+}
+function tabRoute(t) {
+  const days = tripDays(t); if (!days.length) return h('div');
+  const day = selDay(t); const scope = R.state.rscope || 'day';
+  const groups = (scope === 'all' ? days : [day]).map((d) => ({ d, i: days.indexOf(d), pts: routePoints(t, d) })).filter((g) => g.pts.length);
+  const all = groups.flatMap((g) => g.pts);
+  let km = 0; for (const g of groups) for (let j = 1; j < g.pts.length; j++) km += haversine(g.pts[j - 1], g.pts[j]);
+  const mapEl = h('div', { class: 'lm' });
+  const box = h('div', { class: 'routemap' }, mapEl, h('div', { class: 'mt' },
+    h('button', { type: 'button', 'aria-pressed': String(scope === 'day'), onclick: () => { R.state.rscope = 'day'; rerender(); } }, '이날'),
+    h('button', { type: 'button', 'aria-pressed': String(scope === 'all'), onclick: () => { R.state.rscope = 'all'; rerender(); } }, '여행 전체')));
+  whenAttached(mapEl, () => {
+    const m = makeMap(mapEl); let n = 0; const bounds = [];
+    for (const g of groups) {
+      const col = ROUTE_COLORS[g.i % ROUTE_COLORS.length];
+      const ll = g.pts.map((p) => [p.lat, p.lng]);
+      for (let j = 1; j < ll.length; j++) { const dashed = g.pts[j].tour && g.pts[j].tour === g.pts[j - 1].tour; L.polyline([ll[j - 1], ll[j]], { color: col, weight: 3, opacity: 0.9, dashArray: dashed ? '2 7' : null }).addTo(m); }
+      g.pts.forEach((p) => { n++; L.marker([p.lat, p.lng], { icon: numIcon(n, col), title: p.name }).addTo(m).bindTooltip(p.name); bounds.push([p.lat, p.lng]); });
+    }
+    if (bounds.length > 1) m.fitBounds(bounds, { padding: [36, 36], maxZoom: 15 });
+    else if (bounds.length === 1) m.setView(bounds[0], 13);
+    else m.setView([37.5, 127], 3);
+  });
+  let n = 0;
+  const list = h('ol', { class: 'stops' }, groups.map((g) => {
+    const col = ROUTE_COLORS[g.i % ROUTE_COLORS.length];
+    return [scope === 'all' ? h('li', { class: 'dl' }, `DAY ${g.i + 1} · ${md(g.d)}`) : null, g.pts.map((p) => {
+      n++; return h('li', null, h('span', { class: 'no on', style: `--c:${col}` }, String(n)), h('b', null, p.name), h('a', { href: gmapsUrl(p), target: '_blank', rel: 'noopener', class: 'gm', 'aria-label': '구글지도에서 열기', style: 'display:flex;align-items:center;gap:8px;text-decoration:none' }, p.time ? flap(p.time, 'tx', 13) : null, ic('ext', 16)));
+    })];
+  }));
+  return h('div', null, dayStrip(t, day, (d) => { R.state.day = d; R.state.rscope = 'day'; rerender(); }),
+    h('div', { class: 'routewrap' }, h('div', null, box,
+      h('div', { class: 'rstats' }, h('div', null, flap(num(km), 'gr', 18), h('span', null, '이동 km')), h('div', null, flap(String(all.length), 'gr', 18), h('span', null, '들른 곳')))),
+    list));
+}

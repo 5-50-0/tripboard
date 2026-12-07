@@ -1,0 +1,7 @@
+{
+  "appId": "io.github.fivefifty.tripboard",
+  "appName": "트립보드",
+  "webDir": "www",
+  "android": { "backgroundColor": "#1B1E21" },
+  "server": { "androidScheme": "https" }
+}

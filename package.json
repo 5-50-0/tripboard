@@ -1,0 +1,25 @@
+{
+  "name": "tripboard",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs"
+  },
+  "dependencies": {
+    "@capacitor/app": "^7.1.2",
+    "@capacitor/core": "^7.6.11",
+    "@capacitor/filesystem": "^7.1.9",
+    "@capacitor/share": "^7.0.4",
+    "d3-geo": "^3.1.2",
+    "firebase": "^11.10.0",
+    "leaflet": "^1.9.4",
+    "topojson-client": "^3.1.0"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/cli": "^7.6.11",
+    "esbuild": "^0.24.2",
+    "i18n-iso-countries": "^7.14.0"
+  }
+}

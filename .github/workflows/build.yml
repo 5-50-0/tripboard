@@ -1,0 +1,77 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build
+  cancel-in-progress: false
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: publish to gh-pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./www
+          publish_branch: gh-pages
+          force_orphan: true
+
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap add android
+      - name: icons
+        run: |
+          mkdir -p resources
+          cp public/icons/icon-1024.png resources/icon.png
+          cp public/icons/icon-1024.png resources/icon-foreground.png
+          npx --yes @capacitor/assets@3 generate --android --iconBackgroundColor '#1B1E21' --iconBackgroundColorDark '#1B1E21' --splashBackgroundColor '#1B1E21' --splashBackgroundColorDark '#1B1E21'
+      - run: npx cap sync android
+      - name: version
+        run: node scripts/android-version.mjs
+      - name: build apk
+        working-directory: android
+        env:
+          KS_PW: "OLTBZMj3lnajeuGHSICvrMKh"
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease \
+            -Pandroid.injected.signing.store.file=$GITHUB_WORKSPACE/android-signing/tripboard.keystore \
+            -Pandroid.injected.signing.store.password=$KS_PW \
+            -Pandroid.injected.signing.key.alias=tripboard \
+            -Pandroid.injected.signing.key.password=$KS_PW
+          cp app/build/outputs/apk/release/app-release.apk $GITHUB_WORKSPACE/tripboard.apk
+      - name: release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: 트립보드 ${{ github.run_number }}
+          files: tripboard.apk
+          make_latest: true
