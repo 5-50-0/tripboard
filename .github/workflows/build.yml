@@ -50,7 +50,7 @@ jobs:
         run: |
           mkdir -p resources
           cp public/icons/icon-1024.png resources/icon.png
-          cp public/icons/icon-1024.png resources/icon-foreground.png
+          cp public/icons/icon-adaptive.png resources/icon-foreground.png
           npx --yes @capacitor/assets@3 generate --android --iconBackgroundColor '#1B1E21' --iconBackgroundColorDark '#1B1E21' --splashBackgroundColor '#1B1E21' --splashBackgroundColorDark '#1B1E21'
       - run: npx cap sync android
       - name: version
