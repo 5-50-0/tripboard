@@ -439,16 +439,41 @@ function tripForm(t0) {
     }
     sugg.hidden = !items.length; sugg.replaceChildren(...items);
   }
+  const openC = new Set();
+  function removeCountry(id) { for (let i = dest.length - 1; i >= 0; i--) { const d = dest[i]; if ((d.type === 'country' && d.id === id) || (d.type === 'city' && (d.country || '') === id)) dest.splice(i, 1); } syncCur(); draw(); }
+  function addCity(id, c) {
+    if (!dest.some((d) => d.type === 'city' && d.name === c.name && (d.country || '') === id)) dest.push(Object.assign({ type: 'city', name: c.name, country: id }, c.lat != null ? { lat: c.lat, lng: c.lng } : {}));
+    draw();
+    setTimeout(() => { const x = holder.querySelector(`[data-cadd="${id}"]`); if (x) x.focus(); }, 30);
+  }
+  function countryCard(g) {
+    const id = g.id; const cc = CUR_BY_COUNTRY[id]; const open = openC.has(id); const N = 2;
+    const tag = (c) => h('span', { class: 'tag' }, c.name, h('button', { type: 'button', 'aria-label': c.name + ' 빼기', onclick: (e) => { e.stopPropagation(); dest.splice(dest.indexOf(c), 1); draw(); } }, '×'));
+    const summary = g.cities.length ? [g.cities.slice(0, N).map((c) => h('span', { class: 'tag' }, c.name)), g.cities.length > N ? h('span', { class: 'tag more' }, `+${g.cities.length - N}`) : null]
+      : h('span', { class: 'tag dashed' }, '+ 도시');
+    const head = h('div', { class: 'ch', role: 'button', tabindex: '0', 'aria-expanded': String(open), onclick: () => { open ? openC.delete(id) : openC.add(id); draw(); } },
+      h('b', null, id ? countryName(id) : '—'),
+      open ? h('span', { class: 'csum' }) : h('span', { class: 'csum' }, summary),
+      h('span', { class: 'cact' }, cc ? flap(cc, 'am', 12) : null,
+        h('button', { type: 'button', class: 'iconbtn', style: 'width:28px;height:28px', 'aria-label': '나라 빼기', onclick: (e) => { e.stopPropagation(); removeCountry(id); } }, ic('close', 16))));
+    if (!open) return h('div', { class: 'cty' }, head);
+    const x = inp('', { 'aria-label': `${countryName(id)} 도시 추가`, 'data-cadd': id, class: 'box sm' }); const list = h('div', { class: 'sugg', hidden: true });
+    const run = () => {
+      const q = x.value.trim(); if (!q) { list.hidden = true; return; }
+      const found = searchCities(q, [id]).filter((c) => c.c === id).slice(0, 6);
+      const items = found.map((c) => h('button', { type: 'button', onclick: () => addCity(id, { name: c.ko, lat: c.lat, lng: c.lng }) }, h('span', null, c.ko, c.en !== c.ko ? h('small', null, ' ' + c.en) : null)));
+      if (!found.some((c) => c.ko === q)) items.push(h('button', { type: 'button', onclick: () => addCity(id, { name: q }) }, h('span', null, `+ ${q}`)));
+      list.replaceChildren(...items); list.hidden = false;
+    };
+    x.addEventListener('input', run);
+    x.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); const b = list.querySelector('button'); if (b) b.click(); } });
+    return h('div', { class: 'cty open' }, head, h('div', { class: 'tags' }, g.cities.map(tag)), x, list);
+  }
   function draw() {
     const kindSeg = seg([['intl', '해외'], ['dom', '국내']], kind, (k) => { kind = k; search.setAttribute('aria-label', k === 'dom' ? '시·군 검색' : '도시 · 나라 검색'); if (k === 'intl') syncCur(); draw(); });
     let destEl;
     if (kind === 'dom') destEl = h('div', { class: 'tags' }, dest.filter((d) => d.type === 'sigun').map((d) => h('span', { class: 'tag' }, sigunFull(d.id), h('button', { type: 'button', 'aria-label': '빼기', onclick: () => { dest.splice(dest.indexOf(d), 1); draw(); } }, '×'))));
-    else destEl = h('div', { style: 'display:flex;flex-direction:column;gap:8px' }, destGroups(dest.filter((d) => d.type !== 'sigun')).map((g) => {
-      const cc = CUR_BY_COUNTRY[g.id];
-      return h('div', { class: 'cty' }, h('div', { class: 'ch' }, h('b', null, g.id ? countryName(g.id) : '—'), h('span', { style: 'display:flex;align-items:center;gap:8px' }, cc ? flap(cc, 'am', 12) : null,
-        h('button', { type: 'button', class: 'iconbtn', style: 'width:28px;height:28px', 'aria-label': '나라 빼기', onclick: () => { for (let i = dest.length - 1; i >= 0; i--) { const d = dest[i]; if ((d.type === 'country' && d.id === g.id) || (d.type === 'city' && (d.country || '') === g.id)) dest.splice(i, 1); } syncCur(); draw(); } }, ic('close', 16)))),
-      g.cities.length ? h('div', { class: 'tags' }, g.cities.map((c) => h('span', { class: 'tag' }, c.name, h('button', { type: 'button', 'aria-label': c.name + ' 빼기', onclick: () => { dest.splice(dest.indexOf(c), 1); draw(); } }, '×')))) : null);
-    }));
+    else destEl = h('div', { style: 'display:flex;flex-direction:column;gap:8px' }, destGroups(dest.filter((d) => d.type !== 'sigun')).map((g) => countryCard(g)));
     const curEl = kind === 'dom' ? null : fieldDiv('환율', h('div', { style: 'display:flex;flex-direction:column;gap:8px' }, curs.map((c) => {
       const r = numInp(c.rate, { inputmode: 'decimal', 'aria-label': `1 ${c.code} 원` }); r.addEventListener('input', () => { c.rate = r.value === '' ? '' : +r.value; });
       return h('div', { class: 'currow' }, flap(c.code || '---', 'tx', 13), r, h('span', { class: 'muted', style: 'font-size:13px' }, '원'));
