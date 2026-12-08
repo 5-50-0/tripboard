@@ -207,9 +207,11 @@ export function editDayNote(t, day) {
 }
 
 /* ---------- group fields (payer / split) ---------- */
-function groupFields(t, o, getAmt, getCur) {
+function groupFields(t, o, getAmt, getCur, isNew) {
   R.lastPayer = R.lastPayer || {}; const P = people(t);
-  const st = { payer: o.payer ? payerOf(t, o) : (R.lastPayer[t.id] || P[0].id), split: clone(o.split || { mode: 'all' }), settled: !!o.settled };
+  /* 새로 넣을 때는 '내가 내고 나만 부담'이 기본. 이미 저장된 항목은 저장된 그대로(나누기 값이 없으면 전원 1/N) */
+  const st = isNew ? { payer: P[0].id, split: { mode: 'some', ids: [P[0].id] }, settled: false }
+    : { payer: o.payer ? payerOf(t, o) : P[0].id, split: clone(o.split || { mode: 'all' }), settled: !!o.settled };
   const box = h('div', { class: 'form', style: 'gap:10px' });
   const draw = () => {
     const mode = st.split.mode || 'all'; const amt = +getAmt() || 0; const cur = getCur();
@@ -251,7 +253,7 @@ export function editExpense(t, e, preset) {
   const bucketBox = h('div'); const amtP = h('p'); const amtK = h('small'); const curBox = h('div'); const catBox = h('div');
   const fTitle = h('input', Object.assign({ type: 'text', value: e.title || '', 'aria-label': '내용' }, KO));
   const fMemo = h('input', Object.assign({ type: 'text', value: e.memo || '', 'aria-label': '메모' }, KO));
-  const gf = isGroup(t) ? groupFields(t, e, () => amt, () => e.currency) : null;
+  const gf = isGroup(t) ? groupFields(t, e, () => amt, () => e.currency, isNew) : null;
   const drawBucket = () => bucketBox.replaceChildren(h('div', { class: 'bucket' },
     e.bucket === 'day' ? (() => { const s = h('select', { 'aria-label': '날짜' }, days.map((d, i) => h('option', { value: d, selected: d === e.day ? true : null }, `DAY ${i + 1} · ${md(d)}`))); s.addEventListener('change', () => { e.day = s.value; }); return h('button', { type: 'button', 'aria-pressed': 'true' }, s); })()
       : h('button', { type: 'button', 'aria-pressed': 'false', onclick: () => { e.bucket = 'day'; if (!days.includes(e.day)) e.day = days[0]; drawBucket(); } }, '일자별'),
@@ -379,7 +381,7 @@ export function editBooking(t, b) {
     }
     parts.push(h('div', { class: 'g2' }, field('예약번호', code), field('경비 항목', cat)), h('div', { class: 'amtbox' }, field('통화', cur), field('금액', amount)),
       checkbox(incl, '여행 전체 경비에 넣기', (v) => { incl = v; }));
-    gf = isGroup(t) ? groupFields(t, b, () => amount.value, () => cur.value) : null; if (gf) { amount.addEventListener('input', () => gf.redraw()); cur.addEventListener('change', () => gf.redraw()); parts.push(gf.el); }
+    gf = isGroup(t) ? groupFields(t, b, () => amount.value, () => cur.value, isNew && !b._gfInit) : null; b._gfInit = true; if (gf) { amount.addEventListener('input', () => gf.redraw()); cur.addEventListener('change', () => gf.redraw()); parts.push(gf.el); }
     parts.push(field('메모', memo));
     holder.replaceChildren(h('div', { class: 'form' }, parts));
     collect = () => {
@@ -398,6 +400,7 @@ export function editBooking(t, b) {
   draw();
   const save = () => {
     collect();
+    delete b._gfInit;
     if (b.type === 'tour') b.endDate = b.startDate;
     if (!b.startDate) b.startDate = t.start; if (!b.endDate || b.endDate < b.startDate) b.endDate = b.startDate;
     if (b.round && b.ret && (b.type === 'flight' || b.type === 'train')) { if (!b.ret.endDate || b.ret.endDate < b.ret.startDate) b.ret.endDate = b.ret.startDate; } else { b.round = false; delete b.ret; }

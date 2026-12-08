@@ -2,6 +2,7 @@ import { h, ic, flap, status, diffDays, today, md, ymd, parseISO, WD, pad } from
 import { D, saveTrip } from './fb.js';
 import { G, visits, tripsSorted, destText, countryText, countryName, sigunFull } from './geo.js';
 import { globe } from './globe.js';
+import { geoMercator, geoPath } from 'd3-geo';
 import { stampEl, randomStyle, emblem } from './stamps.js';
 import { go, R, rerender } from './router.js';
 import { openSheet, boardhead } from './ui.js';
@@ -50,6 +51,24 @@ function counters(V) {
   return { nC, nCity, nT };
 }
 export const globeSize = () => (innerWidth >= 900 ? Math.round(Math.max(360, Math.min(innerHeight - 250, innerWidth * 0.36, 640))) : 280);
+let homeKr = false;
+function koreaMap(V, w, hh) {
+  const fc = { type: 'FeatureCollection', features: G.siguns };
+  const proj = geoMercator().fitExtent([[6, 6], [w - 6, hh - 6]], fc); const path = geoPath(proj);
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg'); svg.setAttribute('viewBox', `0 0 ${w} ${hh}`); svg.setAttribute('width', w); svg.setAttribute('height', hh);
+  svg.setAttribute('class', 'krmap'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', '다녀온 시·군이 칠해진 한국 지도');
+  for (const f of G.siguns) {
+    const id = String(f.id); const n = V.s.get(id) || 0; const pl = !n && V.plannedS.has(id);
+    const el = document.createElementNS(ns, 'path'); el.setAttribute('d', path(f));
+    el.setAttribute('class', n ? 'v' : pl ? 'p' : '');
+    if (n) el.style.fillOpacity = String(Math.min(1, 0.55 + 0.15 * (n - 1)));
+    if (n || pl) { el.addEventListener('click', () => openRegion('sigun', id)); el.style.cursor = 'pointer'; }
+    const tt = document.createElementNS(ns, 'title'); tt.textContent = sigunFull(id); el.append(tt);
+    svg.append(el);
+  }
+  return svg;
+}
 const two = (n) => (n > 99 ? String(n) : pad(n));
 
 function openRegion(kind, id) {
@@ -83,10 +102,15 @@ export function viewHome() {
         h('p', { class: 'mrz', 'aria-hidden': 'true' }, `P<TRIPBOARD<<${mrzName}${'<'.repeat(30)}`, h('br'), `${String(nC).padStart(3, '0')}C<${String(nCity).padStart(3, '0')}T<${String(nT).padStart(3, '0')}${next ? '<<NEXT' + next.start.replace(/-/g, '').slice(2) : ''}${'<'.repeat(30)}`)),
       h('div', { class: 'stamps' }, st.map((s) => stampEl(s.id, s.t.start, s.style, status(s.t) === 'planned', () => go('#/trip/' + s.t.id + '/plan')))));
   } else {
-    hero = h('div', { class: 'hero' },
-      G.ready ? globe(globeSize(), V, openRegion) : h('div', { class: 'globe' }),
+    const pick = (kind, id) => { if (kind === 'sigun' || (kind === 'country' && id === '410')) { homeKr = true; rerender(); } else openRegion(kind, id); };
+    const sz = globeSize(); const kw = innerWidth >= 900 ? sz : Math.min(innerWidth - 40, 440); const kh = innerWidth >= 900 ? sz : Math.round(kw * 1.15);
+    const nDomT = [...D.trips.values()].filter((t) => t.kind === 'dom' && status(t) !== 'planned').length;
+    const nums = homeKr ? [[V.s.size, '시·군'], [nDomT, '국내 여행']] : [[nC, '나라'], [nCity, '도시'], [nT, '여행']];
+    hero = h('div', { class: 'hero' + (homeKr ? ' kr' : '') },
+      homeKr ? h('button', { type: 'button', class: 'worldbtn', onclick: () => { homeKr = false; rerender(); } }, ic('globe', 16, 2), '세계') : null,
+      !G.ready ? h('div', { class: 'globe' }) : homeKr ? koreaMap(V, kw, kh) : globe(sz, V, pick),
       h('div', { class: 'counters' },
-        h('div', { class: 'row' }, [[nC, '나라'], [nCity, '도시'], [nT, '여행']].map(([n, l]) => h('div', { class: 'c' }, flap(two(n), 'am', 22), h('span', null, l)))),
+        h('div', { class: 'row' }, nums.map(([n, l]) => h('div', { class: 'c' }, flap(two(n), 'am', 22), h('span', null, l)))),
         h('div', { class: 'legend' }, h('span', null, h('i'), '다녀옴'), h('span', null, h('i', { class: 'pl' }), '예정'))));
   }
   const dep = h('section', { class: 'homesec' }, h('div', { class: 'sechead' }, h('h2', null, h('i', { class: 'dot am' }), '출발'), h('span', null, '연도 · 여행 · 상태')), up.length ? up.map(tripRow) : phRow());
