@@ -71,7 +71,7 @@ a{color:inherit}
 .seg.big{background:none;border:0;padding:0;gap:6px}
 .seg.big button{height:40px;border:1px solid var(--line)}
 .seg.big button[aria-pressed=true]{border-color:transparent}
-.pills{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.pills{display:flex;flex-wrap:wrap;gap:6px}
 .pills.wrap{flex-wrap:wrap;overflow:visible}
 .pills::-webkit-scrollbar{display:none}
 .pill{flex:none;height:34px;padding:0 13px;border-radius:17px;font-size:14px;font-weight:500;border:1px solid var(--line);white-space:nowrap}
@@ -277,7 +277,7 @@ input[type=date].box{font-variant-numeric:tabular-nums}
 .g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .g2a{display:grid;grid-template-columns:96px minmax(0,1fr);gap:10px}
 .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.amtbox{display:grid;grid-template-columns:84px minmax(0,1fr);gap:8px}
+.amtbox{display:grid;grid-template-columns:104px minmax(0,1fr);gap:8px}
 .place{border-radius:var(--r);background:var(--tile);border:1px solid var(--line);overflow:hidden}
 .place .pm{height:120px;position:relative;background:var(--ocean)}
 .place .pi{padding:11px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center}
