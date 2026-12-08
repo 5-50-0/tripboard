@@ -97,7 +97,11 @@ function subText(o, extra) {
 }
 const memoLine = (m) => (detailOn() && m && m.trim() ? h('small', { class: 'memo' }, m.trim()) : null);
 /* 간단히 보기: 숨긴 평점·메모가 있으면 제목 옆에 작은 표시 */
-const marks = (o) => (detailOn() ? null : [o.stars || o.review ? h('i', { class: 'mk-s', 'aria-label': '평점 있음' }, '★') : null, o.memo && o.memo.trim() ? h('i', { class: 'mk-m', 'aria-label': '메모 있음' }, '✎') : null]);
+const hasPlace = (o) => !!(o.place && (o.place.lat != null || o.place.name));
+/* 제목 옆 작은 표시: 장소 등록됨(핀) · 간단히 보기에서 숨긴 평점(★)·메모(✎) */
+const marks = (o) => [hasPlace(o) ? h('i', { class: 'mk-p', 'aria-label': '장소 있음' }, ic('pin', 13, 2)) : null,
+  !detailOn() && (o.stars || o.review) ? h('i', { class: 'mk-s', 'aria-label': '평점 있음' }, '★') : null,
+  !detailOn() && o.memo && o.memo.trim() ? h('i', { class: 'mk-m', 'aria-label': '메모 있음' }, '✎') : null];
 function planRows(t, day) {
   const ents = dayEntries(t, day);
   const on = detailOn();
@@ -108,9 +112,9 @@ function planRows(t, day) {
     if (e.kind === 'tourhead') {
       const b = e.b;
       rows.push(h('li', null, h('button', { type: 'button', class: 'brow tour tourhead', onclick: () => editBooking(t, b) }, h('span', null, flap('투어', 'am', 13)),
-        h('span', { class: 'ti' }, h('b', null, b.title || '투어'), subText(b, b.place && b.place.name ? b.place.name : '') ? h('small', null, subText(b, b.place && b.place.name ? b.place.name : '')) : null), h('span'))));
+        h('span', { class: 'ti' }, h('b', null, b.title || '투어', marks(b)), subText(b, '') ? h('small', null, subText(b, '')) : null, memoLine(b.memo)), h('span'))));
     } else if (e.kind === 'tourstop') {
-      const st = e.st; const s = subText(st, st.place && st.place.name && st.place.name !== st.name ? st.place.name : '');
+      const st = e.st; const s = subText(st, '');
       rows.push(h('li', null, h('button', { type: 'button', class: 'brow tour', onclick: () => editStop(t, e.b, st, day) }, h('span', null, timeFlap(st.time, 'am')),
         h('span', { class: 'ti' }, h('b', null, st.name, marks(st)), s ? h('small', null, s) : null, memoLine(st.memo)), h('span'))));
     } else if (e.kind === 'bk') {
@@ -118,8 +122,7 @@ function planRows(t, day) {
       rows.push(h('li', null, h('button', { type: 'button', class: 'brow', onclick: () => editBooking(t, b) }, h('span', null, timeFlap(e.time, 'am')),
         h('span', { class: 'ti' }, h('b', null, e.label), line ? h('small', null, line) : null), h('span'))));
     } else {
-      const it = e.i; const p = it.place && it.place.name && it.place.name !== it.title ? it.place.name : '';
-      const s = subText(it, p);
+      const it = e.i; const s = subText(it, '');
       rows.push(h('li', null, h('button', { type: 'button', class: 'brow', onclick: () => editItem(t, it) }, h('span', null, timeFlap(it.time, 'tx')),
         h('span', { class: 'ti' }, h('b', null, it.title || (it.place && it.place.name) || '일정', marks(it)), s ? h('small', null, s) : null, memoLine(it.memo)), h('span'))));
     }

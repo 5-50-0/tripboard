@@ -444,6 +444,8 @@ details.paste summary{font-size:13px;color:var(--mu);cursor:pointer;padding:4px 
 .dtog{display:inline-flex;gap:2px;padding:2px;border-radius:7px;border:1px solid var(--line)}
 .dtog button{font-size:11px;padding:3px 8px;border-radius:5px;color:var(--mu)}
 .dtog button[aria-pressed=true]{background:var(--tile);color:var(--tx);font-weight:700}
-.brow .ti b i{font-style:normal;font-weight:400;font-size:11px;color:var(--mu);margin-left:6px}
+.brow .ti b i{font-style:normal;font-weight:400;font-size:11px;color:var(--mu);margin-left:6px;display:inline-flex;vertical-align:-1px}
+.brow .ti b i.mk-p{color:var(--grt)}
 .brow .ti b i.mk-s{color:var(--amt)}
 .board.full .brow .ti small{white-space:normal}
+.board .brow .ti small.memo{white-space:pre-line}
