@@ -190,7 +190,8 @@ function ticket(t, b) {
   const L0 = BK[b.type] || BK.etc; const parts = [];
   if (b.type === 'flight' || b.type === 'train' || b.type === 'car') {
     const L2 = b.type === 'car' ? [legs(b)[0]] : legs(b);
-    L2.forEach((lg, i) => { if (L2.length > 1) parts.push(h('div', { class: 'legl' }, i ? '오는 편' : '가는 편')); parts.push(legView(lg)); });
+    const lw = L2.map((lg, i) => h('div', null, L2.length > 1 ? h('div', { class: 'legl' }, i ? '오는 편' : '가는 편') : null, legView(lg)));
+    parts.push(L2.length > 1 ? h('div', { class: 'legs' }, lw) : lw[0]);
   } else if (b.type === 'stay') {
     const n = b.endDate && b.startDate ? diffDays(b.startDate, b.endDate) : 0;
     parts.push(h('div', { class: 'line' }, `${mdw(b.startDate)} – ${mdw(b.endDate)}${n > 0 ? ` · ${n}박` : ''}${b.place && b.place.name && b.place.name !== b.title ? ' · ' + b.place.name : ''}`));

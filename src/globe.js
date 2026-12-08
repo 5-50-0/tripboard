@@ -2,16 +2,18 @@ import { geoOrthographic, geoPath, geoContains, geoCentroid } from 'd3-geo';
 import { G } from './geo.js';
 
 const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-let rotation = null;
+let rotation = null; let rotFocus; let userRotated = false;
 
 export function globe(size, V, onPick) {
   const c = document.createElement('canvas'); c.className = 'globe'; c.setAttribute('role', 'img');
   c.setAttribute('aria-label', '다녀온 나라가 칠해진 지구본');
   const dpr = Math.min(2, window.devicePixelRatio || 1);
-  c.width = size * dpr; c.height = size * dpr;
+  c.width = size * dpr; c.height = size * dpr; c.style.width = size + 'px'; c.style.height = size + 'px';
   const ctx = c.getContext('2d'); ctx.scale(dpr, dpr);
   const proj = geoOrthographic().scale(size / 2 - 4).translate([size / 2, size / 2]).clipAngle(90);
-  if (!rotation) {
+  const fk = V && V.focus ? String(V.focus) : '';
+  if (!rotation || (!userRotated && fk !== rotFocus)) {
+    rotFocus = fk;
     const focus = V && V.focus ? G.countries.find((f) => String(f.id) === String(V.focus)) : null;
     const cen = focus ? geoCentroid(focus) : [110, 30];
     rotation = [-cen[0], -Math.max(-40, Math.min(40, cen[1])) * 0.6];
@@ -51,6 +53,7 @@ export function globe(size, V, onPick) {
   c.addEventListener('pointermove', (e) => {
     if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; moved = Math.max(moved, Math.abs(dx) + Math.abs(dy));
     const k = 120 / proj.scale();
+    if (moved > 6) userRotated = true;
     rotation = [drag.r[0] + dx * k * 0.75, Math.max(-70, Math.min(70, drag.r[1] - dy * k * 0.75))];
     proj.rotate(rotation); cancelAnimationFrame(raf); raf = requestAnimationFrame(draw);
   });
@@ -67,4 +70,4 @@ export function globe(size, V, onPick) {
   c.addEventListener('pointerup', end); c.addEventListener('pointercancel', () => { drag = null; });
   return c;
 }
-export function resetGlobe() { rotation = null; }
+export function resetGlobe() { rotation = null; userRotated = false; }

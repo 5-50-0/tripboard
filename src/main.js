@@ -35,6 +35,8 @@ onData(() => { if (D.ready && R.name === 'home') ensureStamps(); if (!sheetOpen(
 let pendingRender = false;
 setInterval(() => { if (pendingRender && !sheetOpen()) { pendingRender = false; schedule(); } }, 300);
 window.addEventListener('tb-theme', schedule);
+let rzT = 0; let lastW = innerWidth, lastH = innerHeight;
+window.addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { if (R.name === 'home' && !sheetOpen() && (Math.abs(innerWidth - lastW) > 40 || (innerWidth >= 900 && Math.abs(innerHeight - lastH) > 40))) { lastW = innerWidth; lastH = innerHeight; schedule(); } }, 200); });
 window.addEventListener('tb-write-error', (e) => toast(e.detail === 'permission-denied' ? '저장 권한이 없어요 · 보안 규칙 확인' : '저장하지 못했어요'));
 
 watchAuth((u) => { authed = !!u; if (u && R.name !== 'home' && R.name !== 'trip') { /* keep */ } render(); });

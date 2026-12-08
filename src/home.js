@@ -49,6 +49,7 @@ function counters(V) {
   const nT = [...D.trips.values()].filter((t) => status(t) !== 'planned').length;
   return { nC, nCity, nT };
 }
+export const globeSize = () => (innerWidth >= 900 ? Math.round(Math.max(360, Math.min(innerHeight - 250, innerWidth * 0.36, 640))) : 280);
 const two = (n) => (n > 99 ? String(n) : pad(n));
 
 function openRegion(kind, id) {
@@ -83,13 +84,13 @@ export function viewHome() {
       h('div', { class: 'stamps' }, st.map((s) => stampEl(s.id, s.t.start, s.style, status(s.t) === 'planned', () => go('#/trip/' + s.t.id + '/plan')))));
   } else {
     hero = h('div', { class: 'hero' },
-      G.ready ? globe(innerWidth >= 900 ? 420 : 280, V, openRegion) : h('div', { class: 'globe' }),
+      G.ready ? globe(globeSize(), V, openRegion) : h('div', { class: 'globe' }),
       h('div', { class: 'counters' },
         h('div', { class: 'row' }, [[nC, '나라'], [nCity, '도시'], [nT, '여행']].map(([n, l]) => h('div', { class: 'c' }, flap(two(n), 'am', 22), h('span', null, l)))),
         h('div', { class: 'legend' }, h('span', null, h('i'), '다녀옴'), h('span', null, h('i', { class: 'pl' }), '예정'))));
   }
   const dep = h('section', { class: 'homesec' }, h('div', { class: 'sechead' }, h('h2', null, h('i', { class: 'dot am' }), '출발'), h('span', null, '연도 · 여행 · 상태')), up.length ? up.map(tripRow) : phRow());
-  const arr = h('section', { class: 'homesec' }, h('div', { class: 'sechead' }, h('h2', null, h('i', { class: 'dot gr' }), '도착'), h('span', null, '연도 · 여행 · 상태')), past.length ? past.slice(0, 5).map(tripRow) : phRow());
+  const arr = h('section', { class: 'homesec' }, h('div', { class: 'sechead' }, h('h2', null, h('i', { class: 'dot gr' }), '도착'), h('span', null, '연도 · 여행 · 상태')), past.length ? past.slice(0, innerWidth >= 900 ? 8 : 5).map(tripRow) : phRow());
   const dock = h('div', { class: 'dock' },
     h('button', { type: 'button', class: 'sq', 'aria-label': '여행 목록', onclick: () => go('#/trips') }, ic('list')),
     h('button', { type: 'button', class: 'sq', 'aria-label': '가고 싶은 곳', onclick: () => go('#/wish') }, ic('heart')),
@@ -97,7 +98,7 @@ export function viewHome() {
   return h('div', { class: 'home' },
     h('div', { class: 'homebar' }, h('span', null, `${now.getMonth() + 1}월 ${now.getDate()}일 ${WD[now.getDay()]}요일`),
       h('button', { type: 'button', class: 'iconbtn', 'aria-label': '설정', style: 'margin-right:-8px', onclick: () => go('#/settings') }, ic('gear'))),
-    h('div', { class: 'hero-col' },
+    h('div', { class: 'hero-col' + (view === 'stamps' ? ' st' : '') },
       h('div', { class: 'viewtoggle', role: 'group', 'aria-label': '보기' },
         h('button', { type: 'button', 'aria-pressed': String(view === 'globe'), onclick: () => setView('globe') }, ic('globe', 18, 2), '지구본'),
         h('button', { type: 'button', 'aria-pressed': String(view === 'stamps'), onclick: () => setView('stamps') }, ic('stamp', 18, 2), '입출국 도장')),
