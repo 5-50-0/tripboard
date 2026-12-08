@@ -92,6 +92,7 @@ function subText(o, extra) {
   if (o.review) bits.push(o.review);
   return bits.join(' · ');
 }
+const memoLine = (m) => (m && m.trim() ? h('small', { class: 'memo' }, m.trim()) : null);
 function planRows(t, day) {
   const ents = dayEntries(t, day);
   const rows = [h('li', { class: 'bh', 'aria-hidden': 'true' }, h('span', null, '시각'), h('span', null, '일정'))];
@@ -103,7 +104,7 @@ function planRows(t, day) {
     } else if (e.kind === 'tourstop') {
       const st = e.st; const s = subText(st, st.place && st.place.name && st.place.name !== st.name ? st.place.name : '');
       rows.push(h('li', null, h('button', { type: 'button', class: 'brow tour', onclick: () => editStop(t, e.b, st, day) }, h('span', null, timeFlap(st.time, 'am')),
-        h('span', { class: 'ti' }, h('b', null, st.name), s ? h('small', null, s) : null), h('span'))));
+        h('span', { class: 'ti' }, h('b', null, st.name), s ? h('small', null, s) : null, memoLine(st.memo)), h('span'))));
     } else if (e.kind === 'bk') {
       const b = e.b; const line = [e.line, b.code ? `예약 ${b.code}` : ''].filter(Boolean).join(' · ');
       rows.push(h('li', null, h('button', { type: 'button', class: 'brow', onclick: () => editBooking(t, b) }, h('span', null, timeFlap(e.time, 'am')),
@@ -112,7 +113,7 @@ function planRows(t, day) {
       const it = e.i; const p = it.place && it.place.name && it.place.name !== it.title ? it.place.name : '';
       const s = subText(it, p);
       rows.push(h('li', null, h('button', { type: 'button', class: 'brow', onclick: () => editItem(t, it) }, h('span', null, timeFlap(it.time, 'tx')),
-        h('span', { class: 'ti' }, h('b', null, it.title || (it.place && it.place.name) || '일정'), s ? h('small', null, s) : null), h('span'))));
+        h('span', { class: 'ti' }, h('b', null, it.title || (it.place && it.place.name) || '일정'), s ? h('small', null, s) : null, memoLine(it.memo)), h('span'))));
     }
   }
   if (!ents.length) rows.push(h('li', { class: 'empty-row' }, '—'));
