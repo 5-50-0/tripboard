@@ -123,7 +123,7 @@ export function findPlace(cur, t, onPick, presetQuery) {
     const x = inp('', { inputmode: 'url', 'aria-label': '구글지도 링크' });
     const s = openSheet({
       title: '구글지도 링크', cls: 'confirm', body: h('div', { class: 'form' }, x), actions: [h('button', { type: 'button', class: 'btn', onclick: () => s.close() }, '취소'), saveBtn('확인', () => {
-        const r = parseCoord(x.value); if (!r) { toast('이 링크에서 위치를 찾지 못했어요'); return; }
+        const r = parseCoord(x.value); if (!r) { toast(/goo\.gl|app\.goo/.test(x.value) ? '짧은 링크는 위치가 안 들어 있어요' : '이 링크에서 위치를 찾지 못했어요'); return; }
         const nm = linkName(x.value) || q.value.trim() || '구글지도 장소'; sel = { name: nm, lat: r[0], lng: r[1], src: 'link' };
         s.close(); reverse(r[0], r[1]).then((rv) => { if (rv) sel.addr = rv.addr; }).finally(() => setTimeout(finish, 80));
       })],

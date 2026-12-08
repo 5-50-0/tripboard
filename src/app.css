@@ -17,7 +17,7 @@
   color-scheme:light;
 }
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--tx);font-family:'Noto Sans KR',system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+html,body{overscroll-behavior-x:none;margin:0;background:var(--bg);color:var(--tx);font-family:'Noto Sans KR',system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
 body{min-height:100dvh;font-size:15px;line-height:1.4}
 html.sheet-open body{overflow:hidden}
 button,input,select,textarea{font:inherit;color:inherit}

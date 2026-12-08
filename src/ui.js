@@ -9,7 +9,7 @@ export function openSheet({ title, body, actions, onClose, cls, close = 'close',
     head || h('div', { class: 'sheet-head' }, closeBtn, title ? h('h1', null, title) : null),
     h('div', { class: 'sheet-body' }, body),
     actions ? h('div', { class: 'sheet-foot' }, actions) : null);
-  const wrap = h('div', { class: 'sheet-wrap' }, h('div', { class: 'scrim', onclick: () => closeSheet() }), el);
+  const wrap = h('div', { class: 'sheet-wrap' }, h('div', { class: 'scrim', onclick: () => { if ((cls || '').includes('confirm')) closeSheet(); } }), el);
   root.append(wrap); stack.push({ wrap, onClose });
   document.documentElement.classList.add('sheet-open');
   if (stack.length === 1) history.pushState({ sheet: 1 }, '');
@@ -31,7 +31,7 @@ window.addEventListener('popstate', (e) => {
   if (popping) { popping = false; return; }
   if (stack.length) { closeSheet(true); e.stopImmediatePropagation(); }
 }, true);
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && stack.length) closeSheet(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing && stack.length) { const top = stack[stack.length - 1]; if (top.wrap.querySelector('.confirm')) closeSheet(); } });
 
 export function confirmSheet(msg, yesLabel, onYes, danger = true) {
   const s = openSheet({
