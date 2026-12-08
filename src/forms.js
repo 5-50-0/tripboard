@@ -254,10 +254,13 @@ export function editExpense(t, e, preset) {
   const fTitle = h('input', Object.assign({ type: 'text', value: e.title || '', 'aria-label': '내용' }, KO));
   const fMemo = h('input', Object.assign({ type: 'text', value: e.memo || '', 'aria-label': '메모' }, KO));
   const gf = isGroup(t) ? groupFields(t, e, () => amt, () => e.currency, isNew) : null;
-  const drawBucket = () => bucketBox.replaceChildren(h('div', { class: 'bucket' },
+  if (isNew && e.bucket !== 'day' && !e.paidOn) e.paidOn = today();
+  const fPaid = h('input', { type: 'date', value: e.paidOn || '', 'aria-label': '결제일' });
+  const paidRow = h('label', { class: 'labeled' }, h('span', null, '결제일'), fPaid);
+  const drawBucket = () => { paidRow.hidden = e.bucket === 'day'; if (e.bucket !== 'day' && !fPaid.value) fPaid.value = today(); bucketBox.replaceChildren(h('div', { class: 'bucket' },
     e.bucket === 'day' ? (() => { const s = h('select', { 'aria-label': '날짜' }, days.map((d, i) => h('option', { value: d, selected: d === e.day ? true : null }, `DAY ${i + 1} · ${md(d)}`))); s.addEventListener('change', () => { e.day = s.value; }); return h('button', { type: 'button', 'aria-pressed': 'true' }, s); })()
       : h('button', { type: 'button', 'aria-pressed': 'false', onclick: () => { e.bucket = 'day'; if (!days.includes(e.day)) e.day = days[0]; drawBucket(); } }, '일자별'),
-    h('button', { type: 'button', 'aria-pressed': String(e.bucket !== 'day'), onclick: () => { e.bucket = 'pre'; drawBucket(); } }, '전체 경비')));
+    h('button', { type: 'button', 'aria-pressed': String(e.bucket !== 'day'), onclick: () => { e.bucket = 'pre'; drawBucket(); } }, '전체 경비'))); };
   const drawAmt = () => {
     amtP.textContent = amt === '' ? '0' : num(+amt, 2) + (amt.endsWith('.') ? '.' : '') ; amtP.className = amt === '' ? 'zero' : '';
     amtK.textContent = e.currency !== 'KRW' ? (rate(t, e.currency) ? won(krw(t, amt, e.currency)) : '환율 없음') : '';
@@ -281,7 +284,7 @@ export function editExpense(t, e, preset) {
   document.addEventListener('keydown', onKey);
   const save = () => {
     if (amt === '' || isNaN(+amt)) { toast('금액을 넣어 주세요'); return; }
-    e.amount = +amt; e.title = fTitle.value.trim(); e.memo = fMemo.value.trim(); if (e.bucket !== 'day') e.day = '';
+    e.amount = +amt; e.title = fTitle.value.trim(); e.memo = fMemo.value.trim(); if (e.bucket !== 'day') { e.day = ''; e.paidOn = fPaid.value || ''; } else delete e.paidOn;
     if (gf) gf.collect();
     R.lastCur = R.lastCur || {}; R.lastCur[t.id] = e.currency;
     t.expenses = t.expenses || []; const i = t.expenses.findIndex((x) => x.id === e.id); if (i >= 0) t.expenses[i] = e; else t.expenses.push(e);
@@ -294,6 +297,7 @@ export function editExpense(t, e, preset) {
       h('div', { class: 'amtline' }, curBox, h('div', { class: 'amt' }, amtP, amtK)),
       catBox,
       h('label', { class: 'labeled' }, h('span', null, '내용'), fTitle),
+      paidRow,
       h('label', { class: 'labeled' }, h('span', null, '메모'), fMemo),
       gf ? gf.el : null),
     actions: h('div', { style: 'display:flex;flex-direction:column;gap:10px;width:100%' }, keypad,
@@ -379,7 +383,8 @@ export function editBooking(t, b) {
       pf = placeField(b.place, t, { query: () => title.value.trim() }); parts.push(fieldDiv(ty === 'tour' ? '모이는 곳' : '장소', pf.el));
       if (ty === 'tour') { parts.push(fieldDiv('코스', courseEditor())); rf = ratingField(b); parts.push(rf.el); }
     }
-    parts.push(h('div', { class: 'g2' }, field('예약번호', code), field('경비 항목', cat)), h('div', { class: 'amtbox' }, field('통화', cur), field('금액', amount)),
+    const paid = inp(b.paidOn || (isNew ? today() : ''), { type: 'date', 'aria-label': '결제일' });
+    parts.push(h('div', { class: 'g2' }, field('예약번호', code), field('경비 항목', cat)), h('div', { class: 'amtbox' }, field('통화', cur), field('금액', amount)), field('결제일', paid),
       checkbox(incl, '여행 전체 경비에 넣기', (v) => { incl = v; }));
     gf = isGroup(t) ? groupFields(t, b, () => amount.value, () => cur.value, isNew && !b._gfInit) : null; b._gfInit = true; if (gf) { amount.addEventListener('input', () => gf.redraw()); cur.addEventListener('change', () => gf.redraw()); parts.push(gf.el); }
     parts.push(field('메모', memo));
@@ -392,7 +397,7 @@ export function editBooking(t, b) {
       if (pf) b.place = pf.get();
       if (ty === 'tour') b.stops = stops.filter((x) => (x.name || '').trim()).map((x) => Object.assign(x, { name: x.name.trim(), time: normTime(x.time) || '' })); else if (ty !== 'tour') delete b.stops;
       if (rf) rf.apply();
-      b.code = code.value.trim(); b.amount = amount.value === '' ? '' : +amount.value; b.currency = cur.value;
+      b.code = code.value.trim(); b.paidOn = paid.value || ''; b.amount = amount.value === '' ? '' : +amount.value; b.currency = cur.value;
       b.category = cat.value === (BK[ty] || BK.etc).cat ? '' : cat.value; b.memo = memo.value; if (incl) delete b.noExpense; else b.noExpense = true;
       if (gf) gf.collect();
     };

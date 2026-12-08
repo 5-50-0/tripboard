@@ -234,8 +234,9 @@ function tabBook(t) {
 /* ---------- money ---------- */
 export function moneyData(t) {
   const pre = [];
-  for (const b of t.bookings || []) if (+b.amount && !b.noExpense) pre.push({ auto: true, b, cat: bkCat(t, b), title: b.title || (BK[b.type] || BK.etc).n, amount: +b.amount, currency: b.currency || 'KRW', memo: b.memo });
-  for (const e of t.expenses || []) if (e.bucket !== 'day') pre.push({ e, cat: e.category, title: e.title, amount: +e.amount, currency: e.currency, memo: e.memo });
+  for (const b of t.bookings || []) if (+b.amount && !b.noExpense) pre.push({ auto: true, b, cat: bkCat(t, b), title: b.title || (BK[b.type] || BK.etc).n, amount: +b.amount, currency: b.currency || 'KRW', memo: b.memo, paid: b.paidOn || '' });
+  for (const e of t.expenses || []) if (e.bucket !== 'day') pre.push({ e, cat: e.category, title: e.title, amount: +e.amount, currency: e.currency, memo: e.memo, paid: e.paidOn || '' });
+  pre.sort((a, b) => (a.paid || '9999').localeCompare(b.paid || '9999'));
   const day = (t.expenses || []).filter((e) => e.bucket === 'day').map((e) => ({ e, cat: e.category, title: e.title, amount: +e.amount, currency: e.currency, day: e.day, memo: e.memo }));
   const sum = (a) => a.reduce((s, x) => s + krw(t, x.amount, x.currency), 0);
   return { pre, day, preT: sum(pre), dayT: sum(day) };
@@ -256,10 +257,11 @@ function receipt(t, D0) {
       h('div', { class: 'barcode', 'aria-hidden': 'true' })),
     h('div', { class: 'zig', 'aria-hidden': 'true' }));
 }
+const paidLabel = (d) => `${d.slice(2, 4)}.${+d.slice(5, 7)}.${+d.slice(8, 10)} 결제`;
 function ledger(t, D0) {
   const days = tripDays(t); const grp = isGroup(t);
   const row = (x) => {
-    const o = x.e || x.b; const sub = [x.memo, grp ? pName(t, payerOf(t, o)) + ' 결제' : ''].filter(Boolean).join(' · ');
+    const o = x.e || x.b; const sub = [x.paid ? paidLabel(x.paid) : '', x.memo, grp ? pName(t, payerOf(t, o)) + ' 결제' : ''].filter(Boolean).join(' · ');
     return h('button', { type: 'button', class: 'xrow' + (grp && o.settled ? ' done' : ''), onclick: () => (x.auto ? editBooking(t, x.b) : editExpense(t, x.e)) },
       h('span', null, flap(x.cat || '기타', 'tx', 13)), h('span', { class: 'ti' }, h('b', null, x.title || '—'), sub ? h('small', null, sub) : null),
       amtCell(t, x.amount, x.currency));
