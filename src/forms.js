@@ -4,7 +4,7 @@ import {
 } from './util.js';
 import { D, saveTrip, removeTrip, savePlaces } from './fb.js';
 import { G, countryName, sigunFull, searchCities, searchCountries, searchSiguns, destGroups, destText, searchAirports } from './geo.js';
-import { openSheet, closeSheet, confirmSheet, field, fieldDiv, inp, numInp, timeInp, select, seg, pills, checkbox, stars, boardhead } from './ui.js';
+import { KO, TOUCH, openSheet, closeSheet, confirmSheet, field, fieldDiv, inp, numInp, timeInp, select, seg, pills, checkbox, stars, boardhead } from './ui.js';
 import { go, R, rerender } from './router.js';
 import { makeMap, pinIcon, dotIcon, whenAttached, L } from './map.js';
 import { searchPlaces, reverse } from './search.js';
@@ -51,7 +51,7 @@ export function placeField(place, t, opts = {}) {
 
 export function findPlace(cur, t, onPick, presetQuery) {
   let dom = t ? t.kind === 'dom' : false; let results = []; let sel = cur && (cur.name || cur.lat != null) ? clone(cur) : null; let mode = 'list';
-  const q = h('input', { type: 'search', 'aria-label': '장소 검색', value: presetQuery || (cur && cur.name) || '', enterkeyhint: 'search' });
+  const q = h('input', { ...KO, type: 'search', 'aria-label': '장소 검색', value: presetQuery || (cur && cur.name) || '', enterkeyhint: 'search' });
   const resEl = h('ul', { class: 'results' });
   const mapEl = h('div', { class: 'lm', style: 'position:absolute;inset:0' });
   const mapBox = h('div', { class: 'findmap' }, mapEl);
@@ -137,7 +137,7 @@ export function findPlace(cur, t, onPick, presetQuery) {
     actions: [pickBtn, linkBtn],
   });
   if (q.value) run(); else drawRes();
-  setTimeout(() => { if (!q.value) q.focus(); }, 80);
+  setTimeout(() => { if (!q.value && !TOUCH) q.focus(); }, 80);
 }
 function svgPin() { const d = document.createElement('div'); d.innerHTML = '<svg width="32" height="40" viewBox="0 0 32 40"><path d="M16 38s-12-11-12-21A12 12 0 0 1 28 17c0 10-12 21-12 21z" fill="currentColor"/><circle cx="16" cy="16" r="4.5" fill="#1B1E21"/></svg>'; return d.firstChild; }
 
@@ -152,7 +152,7 @@ export function editItem(t, it, day, time) {
   const isNew = !it; it = it ? clone(it) : { id: uid(), day: day || t.start, time: time || '', title: '', place: null, memo: '', stars: 0, review: '' };
   const fTime = timeInp(it.time); const fDay = select(dayOpts(t), it.day); const fTitle = inp(it.title, { 'aria-label': '일정' });
   const pf = placeField(it.place, t, { query: () => fTitle.value.trim(), onPick: (p) => { if (!fTitle.value.trim() && p.name) fTitle.value = p.name; } });
-  const fMemo = h('textarea', { class: 'box', 'aria-label': '메모' }); fMemo.value = it.memo || '';
+  const fMemo = h('textarea', { class: 'box', lang: 'ko', 'aria-label': '메모' }); fMemo.value = it.memo || '';
   const rf = ratingField(it);
   const save = () => {
     const tm = normTime(fTime.value); if (tm === null) return;
@@ -166,12 +166,12 @@ export function editItem(t, it, day, time) {
     body: h('div', { class: 'form' }, h('div', { class: 'g2a' }, field('시각', fTime), field('날짜', fDay)), field('일정', fTitle), fieldDiv('장소', pf.el), field('메모', fMemo), rf.el),
     actions: [!isNew ? delBtn('이 일정을 지울까요?', () => { t.items = (t.items || []).filter((x) => x.id !== it.id); closeSheet(); saveTrip(t); }) : null, saveBtn('저장', save)],
   });
-  if (isNew) setTimeout(() => fTime.focus(), 80);
+  if (isNew && !TOUCH) setTimeout(() => fTime.focus(), 80);
 }
 export function editStop(t, b, st, day) {
   const fTime = timeInp(st.time); const fName = inp(st.name, { 'aria-label': '들르는 곳' });
   const pf = placeField(st.place && st.place.lat != null ? st.place : null, t, { query: () => fName.value.trim() });
-  const fMemo = h('textarea', { class: 'box' }); fMemo.value = st.memo || ''; const rf = ratingField(st);
+  const fMemo = h('textarea', { class: 'box', lang: 'ko' }); fMemo.value = st.memo || ''; const rf = ratingField(st);
   const save = () => {
     const n = fName.value.trim(); if (!n) { toast('이름을 넣어 주세요'); return; } const tm = normTime(fTime.value); if (tm === null) return;
     const real = (b.stops || []).find((x) => x.id === st.id) || st; rf.apply(); Object.assign(real, { name: n, time: tm || '', memo: fMemo.value, place: pf.get(), stars: st.stars, review: st.review });
@@ -237,8 +237,8 @@ export function editExpense(t, e, preset) {
   if (e.bucket === 'day' && !days.includes(e.day)) e.day = days[0];
   let amt = e.amount === '' || e.amount == null ? '' : String(e.amount);
   const bucketBox = h('div'); const amtP = h('p'); const amtK = h('small'); const curBox = h('div'); const catBox = h('div');
-  const fTitle = h('input', { type: 'text', value: e.title || '', 'aria-label': '내용' });
-  const fMemo = h('input', { type: 'text', value: e.memo || '', 'aria-label': '메모' });
+  const fTitle = h('input', Object.assign({ type: 'text', value: e.title || '', 'aria-label': '내용' }, KO));
+  const fMemo = h('input', Object.assign({ type: 'text', value: e.memo || '', 'aria-label': '메모' }, KO));
   const gf = isGroup(t) ? groupFields(t, e, () => amt, () => e.currency) : null;
   const drawBucket = () => bucketBox.replaceChildren(h('div', { class: 'bucket' },
     e.bucket === 'day' ? (() => { const s = h('select', { 'aria-label': '날짜' }, days.map((d, i) => h('option', { value: d, selected: d === e.day ? true : null }, `DAY ${i + 1} · ${md(d)}`))); s.addEventListener('change', () => { e.day = s.value; }); return h('button', { type: 'button', 'aria-pressed': 'true' }, s); })()
@@ -332,7 +332,7 @@ export function editBooking(t, b) {
         h('button', { type: 'button', 'aria-label': '빼기', onclick: () => { stops.splice(i, 1); drawS(); } }, ic('close', 18)));
     }));
     drawS();
-    const ta = h('textarea', { class: 'box', 'aria-label': '코스 붙여넣기' });
+    const ta = h('textarea', { class: 'box', lang: 'ko', 'aria-label': '코스 붙여넣기' });
     box.append(ol, h('button', { type: 'button', class: 'add', onclick: () => { stops.push({ id: uid(), time: '', name: '' }); drawS(); const l = ol.querySelectorAll('li'); const last = l[l.length - 1]; if (last) last.querySelector('input').focus(); } }, '+ 코스 추가'));
     const paste = h('details', { class: 'paste' }, h('summary', null, '붙여넣기'), h('div', { class: 'form', style: 'gap:8px;margin-top:6px' }, ta,
       h('button', { type: 'button', class: 'btn sm', onclick: () => { const add = parseStops(ta.value); if (!add.length) return; stops.push(...add); ta.value = ''; drawS(); toast(`코스 ${add.length}곳`); } }, '코스로 나누기')));
@@ -345,7 +345,7 @@ export function editBooking(t, b) {
     const code = inp(b.code, { autocapitalize: 'characters', 'aria-label': '예약번호' });
     const amount = numInp(b.amount, { inputmode: 'decimal', 'aria-label': '금액' }); const cur = select(curOpts(t), b.currency || 'KRW');
     const curCat = bkCat(t, Object.assign({}, b, { category: b.category || null })); const cat = select(tripCats(t).includes(curCat) ? tripCats(t) : [...tripCats(t), curCat], curCat);
-    const memo = h('textarea', { class: 'box', 'aria-label': '메모' }); memo.value = b.memo || '';
+    const memo = h('textarea', { class: 'box', lang: 'ko', 'aria-label': '메모' }); memo.value = b.memo || '';
     let incl = !b.noExpense;
     let legA = null, legB = null, pf = null, title = null, sd = null, st = null, ed = null, et = null, fFrom = null, fTo = null, rf = null;
     if (ty === 'flight' || ty === 'train') {
@@ -456,7 +456,7 @@ function tripForm(t0) {
       x.addEventListener('change', () => { const c = x.value.toUpperCase().trim(); if (/^[A-Z]{3}$/.test(c) && c !== 'KRW' && !curs.some((y) => y.code === c)) { curs.push({ code: c, rate: '' }); draw(); } x.value = ''; });
       return h('div', { style: 'display:flex;align-items:center;gap:8px' }, h('span', { class: 'lbl' }, '+ 통화'), x); })()));
     const pplEl = h('div', { class: 'tags', style: 'gap:6px' }, ppl.map((p, i) => {
-      const x = h('input', { type: 'text', value: p.name, 'aria-label': i ? '동행자 이름' : '내 이름', size: Math.max(2, (p.name || '').length + 1) }); x.addEventListener('input', () => { p.name = x.value; x.size = Math.max(2, x.value.length + 1); });
+      const x = h('input', { ...KO, type: 'text', value: p.name, 'aria-label': i ? '동행자 이름' : '내 이름', size: Math.max(2, (p.name || '').length + 1) }); x.addEventListener('input', () => { p.name = x.value; x.size = Math.max(2, x.value.length + 1); });
       return h('span', { class: 'person' + (i ? '' : ' me') }, x, i ? h('button', { type: 'button', 'aria-label': '빼기', onclick: () => { ppl.splice(i, 1); draw(); } }, '×') : null);
     }), h('button', { type: 'button', class: 'pill dashed', onclick: () => { ppl.push({ id: uid(), name: '' }); draw(); const l = holder.querySelectorAll('.person input'); l[l.length - 1].focus(); } }, '+ 동행자'));
     holder.replaceChildren(field('여행 이름', fTitle), kindSeg, h('div', { class: 'g2' }, field('출발', fS), field('도착', fE)),

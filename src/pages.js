@@ -31,7 +31,7 @@ function editPlace(p) {
   const cSel = select([['', '—'], ...G.countries.map((f) => [String(f.id), f.properties.n]).sort((a, b) => a[1].localeCompare(b[1]))], p.country);
   const fCity = inp(p.city, { 'aria-label': '도시' }); let tag = p.tag || '';
   const tagBox = h('div'); const drawTag = () => tagBox.replaceChildren(pills(TAGS.map((x) => [x, x]), (k) => k === tag, (k) => { tag = tag === k ? '' : k; drawTag(); }, 'wrap')); drawTag();
-  const fMemo = h('textarea', { class: 'box', 'aria-label': '메모' }); fMemo.value = p.memo || '';
+  const fMemo = h('textarea', { class: 'box', lang: 'ko', 'aria-label': '메모' }); fMemo.value = p.memo || '';
   const save = () => {
     const pl = pf.get(); const name = fName.value.trim() || (pl && pl.name); if (!name) { toast('이름을 넣어 주세요'); return; }
     Object.assign(p, { name, lat: pl ? pl.lat : null, lng: pl ? pl.lng : null, addr: pl ? pl.addr || '' : '', src: pl ? pl.src : '', country: cSel.value, city: fCity.value.trim(), tag, memo: fMemo.value.trim() });

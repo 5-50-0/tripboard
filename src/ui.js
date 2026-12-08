@@ -43,10 +43,18 @@ export function confirmSheet(msg, yesLabel, onYes, danger = true) {
 
 export const field = (label, input, extra) => h('label', { class: 'field' }, h('span', { class: 'lbl' }, label), input, extra || null);
 export const fieldDiv = (label, ...inner) => h('div', { class: 'field' }, h('span', { class: 'lbl' }, label), ...inner);
-export const inp = (value, attrs) => h('input', Object.assign({ type: 'text', class: 'box', value: value == null ? '' : value, autocomplete: 'off' }, attrs || {}));
+/* 글 쓰는 칸: 한국어 칸 표시. 폰에서는 autocomplete="off"를 빼야 삼성 키보드가 영어로 바뀌지 않음.
+   PC에서는 숫자 자판 지정(inputmode)이 한/영을 영어로 돌려서 폰에서만 붙임 */
+export const TOUCH = (() => { try { return matchMedia('(pointer:coarse)').matches; } catch (e) { return false; } })();
+export const KO = TOUCH ? { lang: 'ko' } : { lang: 'ko', autocomplete: 'off' };
+export const inp = (value, attrs) => {
+  const a = Object.assign({ type: 'text', class: 'box', value: value == null ? '' : value }, KO, attrs || {});
+  if (!TOUCH) delete a.inputmode;
+  return h('input', a);
+};
 export function numInp(value, attrs) {
   const a = Object.assign({}, attrs || {}); const dec = a.inputmode !== 'numeric';
-  const el = inp(value, Object.assign(a, { inputmode: dec ? 'decimal' : 'numeric' }));
+  const el = inp(value, Object.assign(a, { inputmode: dec ? 'decimal' : 'numeric', autocomplete: 'off' }));
   el.addEventListener('input', () => {
     let v = el.value.replace(/[^0-9.]/g, ''); if (!dec) v = v.replace(/\./g, '');
     const i = v.indexOf('.'); if (i >= 0) v = v.slice(0, i + 1) + v.slice(i + 1).replace(/\./g, '');
@@ -55,7 +63,7 @@ export function numInp(value, attrs) {
   return el;
 }
 export function timeInp(value) {
-  const el = inp(value || '', { inputmode: 'numeric', maxlength: '5', class: 'box time' });
+  const el = inp(value || '', { inputmode: 'numeric', maxlength: '5', class: 'box time', autocomplete: 'off' });
   const fmt = (d) => (d.length <= 2 ? d : d.length === 3 ? d[0] + ':' + d.slice(1) : d.slice(0, 2) + ':' + d.slice(2, 4));
   el.addEventListener('input', () => { el.value = fmt(el.value.replace(/\D/g, '').slice(0, 4)); el.classList.remove('bad'); });
   el.addEventListener('blur', () => { const r = normTime(el.value); if (r === null) { el.value = ''; el.classList.add('bad'); toast('시간은 00:00부터 23:59까지 넣어 주세요'); } else el.value = r; });
