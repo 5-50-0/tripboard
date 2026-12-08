@@ -1,6 +1,6 @@
 import { h, ic, flap, status, diffDays, today, md, ymd, parseISO, WD, pad } from './util.js';
 import { D, saveTrip } from './fb.js';
-import { G, visits, tripsSorted, destText, countryName, sigunFull } from './geo.js';
+import { G, visits, tripsSorted, destText, countryText, countryName, sigunFull } from './geo.js';
 import { globe } from './globe.js';
 import { stampEl, randomStyle, emblem } from './stamps.js';
 import { go, R, rerender } from './router.js';
@@ -19,7 +19,7 @@ export function tripStatusFlap(t) {
 export function tripRow(t) {
   return h('button', { type: 'button', class: 'trow', onclick: () => go('#/trip/' + t.id + '/plan') },
     flap(String(parseISO(t.start).getFullYear()), 'tx', 16),
-    h('span', { class: 'ti' }, h('b', null, destText(t) || t.title || '여행'), h('small', null, `${t.title || ''} · ${md(t.start)} – ${md(t.end)}`)),
+    h('span', { class: 'ti' }, h('b', null, countryText(t) || t.title || '여행'), h('small', null, `${t.title || ''} · ${md(t.start)} – ${md(t.end)}`)),
     tripStatusFlap(t));
 }
 function phRow() {

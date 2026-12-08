@@ -7,7 +7,7 @@ import { R, go, rerender } from './router.js';
 import { seg, boardhead, fab, iconbtn, checkbox } from './ui.js';
 import { editItem, editStop, editBooking, editExpense, editPot, editDayNote, infoTab } from './forms.js';
 import { makeMap, numIcon, ROUTE_COLORS, whenAttached, L } from './map.js';
-import { destText, airport } from './geo.js';
+import { destText, cityText, airport } from './geo.js';
 
 /* ---------- timeline model ---------- */
 function legs(b) {
@@ -54,7 +54,7 @@ export function viewTrip(id, tab) {
   const t = D.trips.get(id);
   if (!t) return h('div', { class: 'page' }, h('div', { class: 'top' }, iconbtn('back', '뒤로', () => go('#/')), h('h1', null, D.ready ? '' : '')));
   const wrap = h('div', { class: 'tripwrap', style: t.accent ? `--am:${t.accent};--amt:${t.accent}` : '' },
-    h('div', { class: 'top' }, iconbtn('back', '홈', () => go('#/')), h('h1', null, t.title || destText(t) || '여행')),
+    h('div', { class: 'top' }, iconbtn('back', '홈', () => go('#/')), h('div', { class: 'tt' }, h('h1', null, t.title || destText(t) || '여행'), cityText(t) ? h('small', null, cityText(t)) : null)),
     h('nav', { class: 'tabs', role: 'tablist', 'aria-label': '여행 메뉴' }, TABS.map(([k, l]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === k), onclick: () => go(`#/trip/${t.id}/${k}`, true) }, l))));
   const body = tab === 'book' ? tabBook(t) : tab === 'money' ? tabMoney(t) : tab === 'route' ? tabRoute(t) : tab === 'info' ? infoTab(t) : tabPlan(t);
   wrap.append(body);

@@ -38,6 +38,8 @@ a{color:inherit}
 /* layout */
 #app{max-width:480px;margin:0 auto;min-height:100dvh;position:relative;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 .top{padding:calc(14px + env(safe-area-inset-top)) 20px 0;display:flex;align-items:center;gap:6px;min-height:54px}
+.top .tt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.top .tt small{font-size:12px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .top h1{margin:0;font-size:19px;font-weight:700;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
 .iconbtn{width:40px;height:40px;display:grid;place-items:center;border-radius:var(--r);flex:none;color:var(--tx)}
 .iconbtn:hover{background:var(--tile)}

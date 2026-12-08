@@ -83,3 +83,12 @@ export function searchAirports(q) {
   }
   return out.sort((x, y) => x[0] - y[0]).slice(0, 6).map((x) => ({ code: x[1][0], name: x[1][1], city: x[1][2] }));
 }
+
+export function countryText(t) {
+  if (t.kind === 'dom') return destText(t);
+  return destGroups(t.dest).filter((g) => g.id).map((g) => countryName(g.id)).join(' · ');
+}
+export function cityText(t) {
+  if (t.kind === 'dom') return '';
+  return (t.dest || []).filter((d) => d.type === 'city').map((d) => d.name).join(' · ');
+}
