@@ -86,8 +86,10 @@ export function findPlace(cur, t, onPick, presetQuery) {
   function drawRes(msg) {
     const qs = q.value.trim();
     const nameOnly = qs ? h('li', null, h('button', { type: 'button', onclick: () => { sel = { name: qs, lat: null, lng: null, src: 'name' }; finish(); } }, ic('plus', 20), h('div', null, h('b', null, qs), h('small', null, '이름만')))) : null;
-    resEl.replaceChildren(...(results.length ? results.map((r) => h('li', null, h('button', { type: 'button', 'aria-pressed': String(!!(sel && sel.name === r.name && sel.lat === r.lat)), onclick: () => choose(r) },
-      ic(r.wish ? 'heart' : 'pin', 20), h('div', null, h('b', null, r.name), r.addr ? h('small', null, r.addr) : null)))) : [msg ? h('li', { class: 'none' }, msg) : null]), nameOnly);
+    const nv = dom && NAVER_ERR.code ? h('li', { class: 'none' }, `네이버 · ${NAVER_ERR.code}`) : null;
+    const put = (...a) => resEl.replaceChildren(...a.filter(Boolean));
+    put(nv, ...(results.length ? results.map((r) => h('li', null, h('button', { type: 'button', 'aria-pressed': String(!!(sel && sel.name === r.name && sel.lat === r.lat)), onclick: () => choose(r) },
+      ic(r.wish ? 'heart' : 'pin', 20), h('div', null, h('b', null, r.name), r.addr ? h('small', null, r.addr) : null)))) : (msg ? [h('li', { class: 'none' }, msg)] : [])), nameOnly);
   }
   let timer = null;
   async function run() {
@@ -98,7 +100,6 @@ export function findPlace(cur, t, onPick, presetQuery) {
       try {
         const net = await searchPlaces(qs, { domestic: dom, near });
         results = [...loc.filter((x) => x.wish), ...net, ...loc.filter((x) => !x.wish)]; drawRes(net.length || loc.length ? '' : '찾는 곳이 없어요'); drawMap();
-        if (dom && NAVER_ERR.code) { toast(`네이버 검색 연결 안 됨 · ${NAVER_ERR.code}`); NAVER_ERR.code = null; }
       } catch (e) {
         if (e.name === 'AbortError') return;
         results = loc; drawRes(loc.length ? '' : '인터넷 연결이 없어요'); drawMap();

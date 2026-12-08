@@ -20,15 +20,16 @@ export async function searchPlaces(q, { domestic, near } = {}) {
   let naver = [];
   if (domestic && naverProxy) {
     try {
-      const r = await fetch(`${naverProxy}?query=${encodeURIComponent(q)}`, { signal });
-      if (r.ok) {
-        const j = await r.json();
-        naver = (j.items || []).map((x) => ({
+      const r = await fetch(`${naverProxy}?query=${encodeURIComponent(q)}&display=5`, { signal });
+      const txt = await r.text(); let j = null; try { j = JSON.parse(txt); } catch (e) { /* not json */ }
+      if (r.ok && j && Array.isArray(j.items)) {
+        naver = j.items.map((x) => ({
           name: clean(x.title), addr: clean(x.roadAddress || x.address),
           lat: coord(x.mapy), lng: coord(x.mapx), src: 'naver', cat: x.category,
         })).filter((x) => x.name);
-      } else NAVER_ERR.code = r.status;
-    } catch (e) { if (e.name === 'AbortError') throw e; NAVER_ERR.code = 'net'; }
+        NAVER_ERR.code = null;
+      } else NAVER_ERR.code = `${r.status} ${(j && (j.error && (j.error.message || j.error) || j.errorMessage || j.message)) || txt.slice(0, 60)}`;
+    } catch (e) { if (e.name === 'AbortError') throw e; NAVER_ERR.code = '연결 실패'; }
   }
   let url = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=10`;
   if (domestic) url += `&bbox=${KR_BBOX}`;
