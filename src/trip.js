@@ -120,7 +120,7 @@ function planRows(t, day) {
     } else if (e.kind === 'bk') {
       const b = e.b; const line = [e.line, b.code ? `예약 ${b.code}` : ''].filter(Boolean).join(' · ');
       rows.push(h('li', null, h('button', { type: 'button', class: 'brow', onclick: () => editBooking(t, b) }, h('span', null, timeFlap(e.time, 'am')),
-        h('span', { class: 'ti' }, h('b', null, e.label), line ? h('small', null, line) : null), h('span'))));
+        h('span', { class: 'ti' }, h('b', null, e.label), line && on ? h('small', null, line) : null), h('span'))));
     } else {
       const it = e.i; const s = subText(it, '');
       rows.push(h('li', null, h('button', { type: 'button', class: 'brow', onclick: () => editItem(t, it) }, h('span', null, timeFlap(it.time, 'tx')),
