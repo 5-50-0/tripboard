@@ -9,4 +9,4 @@ export const firebaseConfig = {
 };
 
 // 국내 장소 검색(네이버) 중계 주소 — 연결 전에는 비워 둠
-export const naverProxy = '';
+export const naverProxy = 'https://tripboard.dds471.workers.dev/';

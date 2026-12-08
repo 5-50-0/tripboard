@@ -7,7 +7,7 @@ import { G, countryName, sigunFull, searchCities, searchCountries, searchSiguns,
 import { KO, TOUCH, openSheet, closeSheet, confirmSheet, field, fieldDiv, inp, numInp, timeInp, select, seg, pills, checkbox, stars, boardhead } from './ui.js';
 import { go, R, rerender } from './router.js';
 import { makeMap, pinIcon, dotIcon, whenAttached, L } from './map.js';
-import { searchPlaces, reverse } from './search.js';
+import { searchPlaces, reverse, expandLink, NAVER_ERR } from './search.js';
 import { saveFile } from './platform.js';
 import { dayEntries } from './trip.js';
 
@@ -98,6 +98,7 @@ export function findPlace(cur, t, onPick, presetQuery) {
       try {
         const net = await searchPlaces(qs, { domestic: dom, near });
         results = [...loc.filter((x) => x.wish), ...net, ...loc.filter((x) => !x.wish)]; drawRes(net.length || loc.length ? '' : '찾는 곳이 없어요'); drawMap();
+        if (dom && NAVER_ERR.code) { toast(`네이버 검색 연결 안 됨 · ${NAVER_ERR.code}`); NAVER_ERR.code = null; }
       } catch (e) {
         if (e.name === 'AbortError') return;
         results = loc; drawRes(loc.length ? '' : '인터넷 연결이 없어요'); drawMap();
@@ -118,11 +119,19 @@ export function findPlace(cur, t, onPick, presetQuery) {
     finish(); fillAddr(!nm);
   });
   linkBtn.addEventListener('click', () => {
+    let okBtn = null;
     const x = inp('', { inputmode: 'url', 'aria-label': '구글지도 링크' });
     const s = openSheet({
-      title: '구글지도 링크', cls: 'confirm', body: h('div', { class: 'form' }, x), actions: [h('button', { type: 'button', class: 'btn', onclick: () => s.close() }, '취소'), saveBtn('확인', () => {
-        const r = parseCoord(x.value); if (!r) { toast(/goo\.gl|app\.goo/.test(x.value) ? '짧은 링크는 위치가 안 들어 있어요' : '이 링크에서 위치를 찾지 못했어요'); return; }
-        const nm = linkName(x.value) || q.value.trim() || '구글지도 장소'; sel = { name: nm, lat: r[0], lng: r[1], src: 'link' };
+      title: '구글지도 링크', cls: 'confirm', body: h('div', { class: 'form' }, x), actions: [h('button', { type: 'button', class: 'btn', onclick: () => s.close() }, '취소'), okBtn = saveBtn('확인', async () => {
+        let link = x.value.trim(); let r = parseCoord(link);
+        if (!r && /goo\.gl\//.test(link)) {
+          okBtn.disabled = true; okBtn.textContent = '…';
+          const full = await expandLink((link.match(/https?:\/\/\S+/) || [link])[0]);
+          okBtn.disabled = false; okBtn.textContent = '확인';
+          if (full) { link = full; r = parseCoord(full); }
+        }
+        if (!r) { toast('이 링크에서 위치를 찾지 못했어요'); return; }
+        const nm = linkName(link) || q.value.trim() || '구글지도 장소'; sel = { name: nm, lat: r[0], lng: r[1], src: 'link' };
         s.close(); finish(); fillAddr();
       })],
     });
