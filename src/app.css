@@ -321,11 +321,12 @@ details.paste summary{font-size:13px;color:var(--mu);cursor:pointer;padding:4px 
 .sugg small{color:var(--mu);font-size:12px}
 .cty{border-radius:var(--r);background:var(--tile);border:1px solid var(--line);padding:12px 14px;display:flex;flex-direction:column;gap:10px}
 .cty .ch{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;cursor:pointer}
-.cty .csum{display:flex;gap:4px;justify-content:flex-end;overflow:hidden;min-width:0}
-.cty .csum .tag{height:26px;font-size:12px;white-space:nowrap}
+.cty .csum{min-width:0;text-align:right;font-size:13px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cty .cact{display:flex;align-items:center;gap:8px}
-.tag.more{color:var(--amt);border-color:var(--amt)}
-.tag.dashed{border-style:dashed;color:var(--mu)}
+.tag.addtag{border-style:dashed;color:var(--mu);gap:2px;padding:0 4px 0 8px;cursor:text}
+.tagin{border:0;background:transparent;font-size:13px;outline:none;min-width:0;color:var(--tx);height:28px}
+.tags.cand:empty{display:none}
+.tag.pick{background:var(--bg);border-color:var(--amt);color:var(--amt);font-weight:500}
 .box.sm{height:40px;font-size:15px}
 .cty .ch b{font-size:15px}
 .tag{display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 10px;border-radius:15px;border:1px solid var(--line);font-size:13px}
