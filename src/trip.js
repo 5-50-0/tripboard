@@ -130,13 +130,19 @@ function planRows(t, day) {
   if (!ents.length) rows.push(h('li', { class: 'empty-row' }, '—'));
   return h('ol', { class: 'board' + (on ? ' full' : '') }, rows);
 }
-function expenseRow(t, e) {
+/* 원화 칸: 환율이 없으면 ₩0 대신 외화를 크게 */
+function amtCell(t, amount, cur) {
+  if (cur && cur !== 'KRW' && !rate(t, cur)) return h('span', { class: 'amt' }, h('b', null, fmtAmt(amount, cur)), h('small', null, '환율 없음'));
+  return h('span', { class: 'amt' }, h('b', null, won(krw(t, amount, cur))), cur && cur !== 'KRW' ? h('small', null, fmtAmt(amount, cur)) : null);
+}
+function expenseRow(t, e, grip) {
   const grp = isGroup(t); const payer = grp ? payerOf(t, e) : null;
   const sub = [e.memo, grp ? pName(t, payer) + ' 결제' : ''].filter(Boolean).join(' · ');
   return h('button', { type: 'button', class: 'xrow' + (grp && e.settled ? ' done' : ''), 'data-id': e.id, onclick: (ev) => { if (ev.currentTarget.parentNode._dragged) return; editExpense(t, e); } },
     h('span', null, flap(e.category || '기타', 'tx', 13)),
     h('span', { class: 'ti' }, h('b', null, e.title || e.category || '—'), sub ? h('small', null, sub) : null),
-    h('span', { class: 'amt' }, h('b', null, won(krw(t, e.amount, e.currency))), e.currency && e.currency !== 'KRW' ? h('small', null, fmtAmt(e.amount, e.currency)) : null));
+    amtCell(t, e.amount, e.currency),
+    grip ? h('span', { class: 'grip', 'aria-label': '순서 바꾸기', title: '끌어서 순서 바꾸기' }, ic('grip', 20, 2.6)) : null);
 }
 function enableReorder(list, onDone) {
   let timer = null, drag = null, sx = 0, sy = 0;
@@ -160,6 +166,7 @@ function enableReorder(list, onDone) {
   list.addEventListener('pointerdown', (e) => {
     const el = e.target.closest('.xrow'); if (!el || e.button > 0) return; sx = e.clientX; sy = e.clientY;
     document.addEventListener('pointermove', move, { passive: false }); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
+    if (e.target.closest('.grip')) { e.preventDefault(); list._orig = rows().map((r) => r.dataset.id).join(); drag = { el, y0: sy }; el.classList.add('dragging'); return; }
     timer = setTimeout(() => { list._orig = rows().map((r) => r.dataset.id).join(); drag = { el, y0: sy }; el.classList.add('dragging'); if (navigator.vibrate) try { navigator.vibrate(15); } catch (_) { /* */ } }, 380);
   });
   list.addEventListener('touchmove', (e) => { if (drag) e.preventDefault(); }, { passive: false });
@@ -167,7 +174,7 @@ function enableReorder(list, onDone) {
 }
 function spendList(t, day) {
   const ex = (t.expenses || []).filter((e) => e.bucket === 'day' && e.day === day);
-  const list = h('div', null, ex.length ? ex.map((e) => expenseRow(t, e)) : h('div', { class: 'empty-row' }, '—'));
+  const list = h('div', null, ex.length ? ex.map((e) => expenseRow(t, e, ex.length > 1)) : h('div', { class: 'empty-row' }, '—'));
   if (ex.length > 1) enableReorder(list, (order) => {
     const pos = []; (t.expenses || []).forEach((e, i) => { if (e.bucket === 'day' && e.day === day) pos.push(i); });
     const byId = new Map(ex.map((e) => [e.id, e])); const arr = t.expenses.slice(); order.forEach((id, k) => { arr[pos[k]] = byId.get(id); }); t.expenses = arr; saveTrip(t);
@@ -255,7 +262,7 @@ function ledger(t, D0) {
     const o = x.e || x.b; const sub = [x.memo, grp ? pName(t, payerOf(t, o)) + ' 결제' : ''].filter(Boolean).join(' · ');
     return h('button', { type: 'button', class: 'xrow' + (grp && o.settled ? ' done' : ''), onclick: () => (x.auto ? editBooking(t, x.b) : editExpense(t, x.e)) },
       h('span', null, flap(x.cat || '기타', 'tx', 13)), h('span', { class: 'ti' }, h('b', null, x.title || '—'), sub ? h('small', null, sub) : null),
-      h('span', { class: 'amt' }, h('b', null, won(krw(t, x.amount, x.currency))), x.currency && x.currency !== 'KRW' ? h('small', null, fmtAmt(x.amount, x.currency)) : null));
+      amtCell(t, x.amount, x.currency));
   };
   const gh = (label, amt, kind) => [h('div', { class: 'grouphead' }, h('span', null, h('i', { class: 'dot ' + kind }), label), flap(num(amt), kind, 13)),
     h('div', { class: 'xh', 'aria-hidden': 'true' }, h('span', null, '항목'), h('span', null, '내용'), h('span', null, '금액'))];

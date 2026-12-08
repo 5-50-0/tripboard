@@ -449,3 +449,7 @@ details.paste summary{font-size:13px;color:var(--mu);cursor:pointer;padding:4px 
 .brow .ti b i.mk-s{color:var(--mu)}
 .board.full .brow .ti small{white-space:normal}
 .board .brow .ti small.memo{white-space:pre-line}
+.xrow:has(.grip){grid-template-columns:70px minmax(0,1fr) auto 28px}
+.grip{width:28px;height:36px;display:grid;place-items:center;color:var(--mu);cursor:grab;touch-action:none;margin-right:-6px}
+.xrow.dragging .grip{cursor:grabbing}
+.spendhead .boardhead{flex:1}
