@@ -114,10 +114,8 @@ export function findPlace(cur, t, onPick, presetQuery) {
     if (mode !== 'pick') { mode = 'pick'; mapBox.classList.add('pick'); crossEl.hidden = false; pickBtn.replaceChildren(ic('check', 18), '이 위치로'); pickBtn.classList.add('primary'); if (map) setTimeout(() => map.invalidateSize(), 50); return; }
     if (!map) return; const c = map.getCenter();
     mode = 'list'; mapBox.classList.remove('pick'); crossEl.hidden = true; pickBtn.replaceChildren(ic('target', 18), '지도에서 찍기'); pickBtn.classList.remove('primary');
-    const nm = q.value.trim(); sel = { name: nm || '', lat: +c.lat.toFixed(6), lng: +c.lng.toFixed(6), src: 'pin' };
-    const rv = await reverse(sel.lat, sel.lng); if (rv) { sel.addr = rv.addr; if (!sel.name) sel.name = rv.name; }
-    if (!sel.name) sel.name = '지도에서 고른 곳';
-    finish();
+    const nm = q.value.trim(); sel = { name: nm || '지도에서 고른 곳', lat: +c.lat.toFixed(6), lng: +c.lng.toFixed(6), src: 'pin' };
+    finish(); fillAddr(!nm);
   });
   linkBtn.addEventListener('click', () => {
     const x = inp('', { inputmode: 'url', 'aria-label': '구글지도 링크' });
@@ -125,12 +123,14 @@ export function findPlace(cur, t, onPick, presetQuery) {
       title: '구글지도 링크', cls: 'confirm', body: h('div', { class: 'form' }, x), actions: [h('button', { type: 'button', class: 'btn', onclick: () => s.close() }, '취소'), saveBtn('확인', () => {
         const r = parseCoord(x.value); if (!r) { toast(/goo\.gl|app\.goo/.test(x.value) ? '짧은 링크는 위치가 안 들어 있어요' : '이 링크에서 위치를 찾지 못했어요'); return; }
         const nm = linkName(x.value) || q.value.trim() || '구글지도 장소'; sel = { name: nm, lat: r[0], lng: r[1], src: 'link' };
-        s.close(); reverse(r[0], r[1]).then((rv) => { if (rv) sel.addr = rv.addr; }).finally(() => setTimeout(finish, 80));
+        s.close(); finish(); fillAddr();
       })],
     });
     setTimeout(() => x.focus(), 60);
   });
   const finish = () => { closeSheet(); onPick(clone(sel)); };
+  /* 주소는 창을 닫은 뒤 뒤에서 채움 — 인터넷이 느려도 바로 등록되게 */
+  const fillAddr = (rename) => { const p0 = clone(sel); reverse(p0.lat, p0.lng).then((rv) => { if (!rv) return; const np = Object.assign(p0, { addr: rv.addr }); if (rename && rv.name) np.name = rv.name; onPick(np); }); };
   openSheet({
     title: '장소', close: 'back', cls: 'wide',
     body: h('div', null, segBox, h('label', { class: 'searchbox', style: 'margin-top:10px' }, ic('search', 20), q), mapBox, resEl),

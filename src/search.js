@@ -11,6 +11,7 @@ function fmtPhoton(f) {
 let ctl = null;
 export async function searchPlaces(q, { domestic, near } = {}) {
   if (ctl) ctl.abort(); ctl = new AbortController(); const signal = ctl.signal;
+  const to = setTimeout(() => ctl.abort(), 8000); signal.addEventListener('abort', () => clearTimeout(to));
   if (domestic && naverProxy) {
     try {
       const r = await fetch(`${naverProxy}?query=${encodeURIComponent(q)}`, { signal });
@@ -36,7 +37,7 @@ export async function searchPlaces(q, { domestic, near } = {}) {
 }
 export async function reverse(lat, lng) {
   try {
-    const r = await fetch(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lng}&limit=1`);
+    const r = await fetch(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lng}&limit=1`, { signal: AbortSignal.timeout(4000) });
     const j = await r.json(); const f = (j.features || [])[0]; return f ? fmtPhoton(f) : null;
   } catch (e) { return null; }
 }
