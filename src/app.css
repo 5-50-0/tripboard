@@ -88,7 +88,7 @@ a{color:inherit}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--mu);display:inline-block;flex:none}
 .dot.am{background:var(--am)}.dot.gr{background:var(--gr)}
 .board{list-style:none;margin:0;padding:0}
-.board .bh{display:grid;grid-template-columns:76px minmax(0,1fr);gap:10px;padding:0 10px 6px;font-size:11px;color:var(--mu);border-bottom:1px solid var(--line)}
+.board .bh{display:grid;grid-template-columns:76px minmax(0,1fr) auto;align-items:end;gap:10px;padding:0 0 6px 10px;font-size:11px;color:var(--mu);border-bottom:1px solid var(--line)}
 .brow{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:10px;align-items:center;padding:11px 10px;border-bottom:1px solid var(--line);width:100%;text-align:left}
 .brow:nth-child(odd of .brow){background:var(--stripe)}
 .brow .ti{display:flex;flex-direction:column;gap:2px;min-width:0}
@@ -406,8 +406,8 @@ details.paste summary{font-size:13px;color:var(--mu);cursor:pointer;padding:4px 
   #app:has(.home){max-width:1360px;padding-bottom:0}
   .home{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(380px,1fr);grid-template-rows:auto 1fr;gap:0 56px;min-height:100dvh;padding:0 24px 32px}
   .home .homebar{grid-column:1/-1}
-  .home .hero-col{display:flex;flex-direction:column;justify-content:center}
-  .home .board-col{display:flex;flex-direction:column;justify-content:center;padding:20px 0}
+  .home .hero-col{display:flex;flex-direction:column;justify-content:flex-start}
+  .home .board-col{display:flex;flex-direction:column;justify-content:flex-start;padding:14px 0 20px}
   .home .board-col .homesec:first-child{margin-top:0}
   .globe{width:auto;height:auto}
   .hero{min-height:0;margin-top:18px}
@@ -440,3 +440,10 @@ details.paste summary{font-size:13px;color:var(--mu);cursor:pointer;padding:4px 
   .sheet.wide{max-width:720px}
   .toast{bottom:40px}
 }
+
+.dtog{display:inline-flex;gap:2px;padding:2px;border-radius:7px;border:1px solid var(--line)}
+.dtog button{font-size:11px;padding:3px 8px;border-radius:5px;color:var(--mu)}
+.dtog button[aria-pressed=true]{background:var(--tile);color:var(--tx);font-weight:700}
+.brow .ti b i{font-style:normal;font-weight:400;font-size:11px;color:var(--mu);margin-left:6px}
+.brow .ti b i.mk-s{color:var(--amt)}
+.board.full .brow .ti small{white-space:normal}

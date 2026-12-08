@@ -85,17 +85,25 @@ function selDay(t) {
 
 /* ---------- plan ---------- */
 function timeFlap(time, color) { return time ? flap(time, color, 15) : flap('--:--', 'mu', 15); }
+const DETAIL_KEY = 'tb-plan-detail';
+const detailOn = () => { try { return localStorage.getItem(DETAIL_KEY) !== 'short'; } catch (e) { return true; } };
 function subText(o, extra) {
   const bits = [];
   if (extra) bits.push(extra);
+  if (!detailOn()) return bits.join(' · ');
   if (o.stars) bits.push('★'.repeat(o.stars));
   if (o.review) bits.push(o.review);
   return bits.join(' · ');
 }
-const memoLine = (m) => (m && m.trim() ? h('small', { class: 'memo' }, m.trim()) : null);
+const memoLine = (m) => (detailOn() && m && m.trim() ? h('small', { class: 'memo' }, m.trim()) : null);
+/* 간단히 보기: 숨긴 평점·메모가 있으면 제목 옆에 작은 표시 */
+const marks = (o) => (detailOn() ? null : [o.stars || o.review ? h('i', { class: 'mk-s', 'aria-label': '평점 있음' }, '★') : null, o.memo && o.memo.trim() ? h('i', { class: 'mk-m', 'aria-label': '메모 있음' }, '✎') : null]);
 function planRows(t, day) {
   const ents = dayEntries(t, day);
-  const rows = [h('li', { class: 'bh', 'aria-hidden': 'true' }, h('span', null, '시각'), h('span', null, '일정'))];
+  const on = detailOn();
+  const tog = h('span', { class: 'dtog', role: 'group', 'aria-label': '보기' }, [['short', '간단히'], ['full', '자세히']].map(([k, l]) =>
+    h('button', { type: 'button', 'aria-pressed': String((k === 'full') === on), onclick: () => { try { localStorage.setItem(DETAIL_KEY, k); } catch (e) { /* */ } rerender(); } }, l)));
+  const rows = [h('li', { class: 'bh' }, h('span', null, '시각'), h('span', null, '일정'), tog)];
   for (const e of ents) {
     if (e.kind === 'tourhead') {
       const b = e.b;
@@ -104,7 +112,7 @@ function planRows(t, day) {
     } else if (e.kind === 'tourstop') {
       const st = e.st; const s = subText(st, st.place && st.place.name && st.place.name !== st.name ? st.place.name : '');
       rows.push(h('li', null, h('button', { type: 'button', class: 'brow tour', onclick: () => editStop(t, e.b, st, day) }, h('span', null, timeFlap(st.time, 'am')),
-        h('span', { class: 'ti' }, h('b', null, st.name), s ? h('small', null, s) : null, memoLine(st.memo)), h('span'))));
+        h('span', { class: 'ti' }, h('b', null, st.name, marks(st)), s ? h('small', null, s) : null, memoLine(st.memo)), h('span'))));
     } else if (e.kind === 'bk') {
       const b = e.b; const line = [e.line, b.code ? `예약 ${b.code}` : ''].filter(Boolean).join(' · ');
       rows.push(h('li', null, h('button', { type: 'button', class: 'brow', onclick: () => editBooking(t, b) }, h('span', null, timeFlap(e.time, 'am')),
@@ -113,11 +121,11 @@ function planRows(t, day) {
       const it = e.i; const p = it.place && it.place.name && it.place.name !== it.title ? it.place.name : '';
       const s = subText(it, p);
       rows.push(h('li', null, h('button', { type: 'button', class: 'brow', onclick: () => editItem(t, it) }, h('span', null, timeFlap(it.time, 'tx')),
-        h('span', { class: 'ti' }, h('b', null, it.title || (it.place && it.place.name) || '일정'), s ? h('small', null, s) : null, memoLine(it.memo)), h('span'))));
+        h('span', { class: 'ti' }, h('b', null, it.title || (it.place && it.place.name) || '일정', marks(it)), s ? h('small', null, s) : null, memoLine(it.memo)), h('span'))));
     }
   }
   if (!ents.length) rows.push(h('li', { class: 'empty-row' }, '—'));
-  return h('ol', { class: 'board' }, rows);
+  return h('ol', { class: 'board' + (on ? ' full' : '') }, rows);
 }
 function expenseRow(t, e) {
   const grp = isGroup(t); const payer = grp ? payerOf(t, e) : null;
