@@ -58,7 +58,8 @@ export function findPlace(cur, t, onPick, presetQuery) {
   const segBox = h('div');
   let map = null; let layer = null;
   const near = tripCenter(t);
-  const drawSeg = () => segBox.replaceChildren(seg([['intl', '해외'], ['dom', '국내']], dom ? 'dom' : 'intl', (k) => { dom = k === 'dom'; drawSeg(); run(); }));
+  const drawSeg = () => { segBox.replaceChildren(seg([['intl', '해외'], ['dom', '국내']], dom ? 'dom' : 'intl', (k) => { dom = k === 'dom'; drawSeg(); run(); })); if (linkRef) linkRef.hidden = dom; };
+  let linkRef = null;
   drawSeg();
   function drawMap() {
     if (!map) return; if (layer) layer.remove(); layer = L.layerGroup().addTo(map); const pts = [];
@@ -77,25 +78,25 @@ export function findPlace(cur, t, onPick, presetQuery) {
     } catch (e) { /* map unavailable */ }
   });
   function choose(r) { sel = clone(r); finish(); }
-  function local(qs) {
+  function local(qs, domestic) {
     const out = []; const k = qs.toLowerCase().replace(/\s+/g, '');
     for (const w of D.places) if ((w.name || '').toLowerCase().replace(/\s+/g, '').includes(k)) out.push({ name: w.name, addr: w.addr || [w.city, w.country ? countryName(w.country) : ''].filter(Boolean).join(', '), lat: w.lat, lng: w.lng, src: 'wish', wish: true });
-    for (const c of searchCities(qs).slice(0, 4)) out.push({ name: c.ko, addr: `${c.en} · ${countryName(c.c)}`, lat: c.lat, lng: c.lng, src: 'city' });
+    if (!domestic) for (const c of searchCities(qs).slice(0, 4)) out.push({ name: c.ko, addr: `${c.en} · ${countryName(c.c)}`, lat: c.lat, lng: c.lng, src: 'city' });
     return out;
   }
   function drawRes(msg) {
     const qs = q.value.trim();
     const nameOnly = qs ? h('li', null, h('button', { type: 'button', onclick: () => { sel = { name: qs, lat: null, lng: null, src: 'name' }; finish(); } }, ic('plus', 20), h('div', null, h('b', null, qs), h('small', null, '이름만')))) : null;
-    const nv = dom && NAVER_ERR.code ? h('li', { class: 'none' }, `네이버 · ${NAVER_ERR.code}`) : null;
+    const nv = dom && NAVER_ERR.code ? h('li', { class: 'none' }, `네이버 · ${NAVER_ERR.code}`) : dom && results.some((r) => r.src === 'naver') ? h('li', { class: 'srchead' }, h('span', { class: 'nbadge' }, 'N'), '네이버') : null;
     const put = (...a) => resEl.replaceChildren(...a.filter(Boolean));
     put(nv, ...(results.length ? results.map((r) => h('li', null, h('button', { type: 'button', 'aria-pressed': String(!!(sel && sel.name === r.name && sel.lat === r.lat)), onclick: () => choose(r) },
-      ic(r.wish ? 'heart' : 'pin', 20), h('div', null, h('b', null, r.name), r.addr ? h('small', null, r.addr) : null)))) : (msg ? [h('li', { class: 'none' }, msg)] : [])), nameOnly);
+      ic(r.wish ? 'heart' : 'pin', 20), h('div', null, h('b', null, r.name), r.addr ? h('small', null, r.addr) : null)))) : (msg ? [h('li', { class: 'none' }, msg)] : [])), msg === 0 ? h('li', { class: 'none' }, '찾는 중') : null, nameOnly);
   }
   let timer = null;
   async function run() {
     const qs = q.value.trim(); clearTimeout(timer);
     if (!qs) { results = []; drawRes(); drawMap(); return; }
-    const loc = local(qs); results = loc; drawRes();
+    const loc = local(qs, dom); results = loc; drawRes(0);
     timer = setTimeout(async () => {
       try {
         const net = await searchPlaces(qs, { domestic: dom, near });
@@ -110,6 +111,7 @@ export function findPlace(cur, t, onPick, presetQuery) {
   q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); run(); q.blur(); } });
   const pickBtn = h('button', { type: 'button', class: 'btn' }, ic('target', 18), '지도에서 찍기');
   const linkBtn = h('button', { type: 'button', class: 'btn' }, ic('ext', 18), '구글지도 링크');
+  linkRef = linkBtn; linkBtn.hidden = dom;
   const crossEl = h('div', { class: 'hint', hidden: true }, svgPin());
   mapBox.append(crossEl);
   pickBtn.addEventListener('click', async () => {

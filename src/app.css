@@ -460,3 +460,6 @@ details.paste summary{font-size:13px;color:var(--mu);cursor:pointer;padding:4px 
 .grip{width:28px;height:36px;display:grid;place-items:center;color:var(--mu);cursor:grab;touch-action:none;margin-right:-6px}
 .xrow.dragging .grip{cursor:grabbing}
 .spendhead .boardhead{flex:1}
+.results .srchead{display:flex;align-items:center;gap:6px;padding:8px 0 2px;font-size:12px;color:var(--mu)}
+.nbadge{width:16px;height:16px;border-radius:3px;background:#03C75A;color:#fff;font-size:10px;font-weight:800;display:grid;place-items:center}
+.sheet-foot .btn[hidden]{display:none}

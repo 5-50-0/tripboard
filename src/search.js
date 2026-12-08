@@ -43,7 +43,15 @@ async function photonSearch(q, domestic, near, signal) {
 }
 export async function searchPlaces(q, { domestic, near } = {}) {
   if (ctl) ctl.abort(); ctl = new AbortController(); const signal = ctl.signal;
-  const [naver, osm] = await Promise.all([domestic ? naverSearch(q, signal) : Promise.resolve([]), photonSearch(q, domestic, near, signal)]);
+  /* 국내는 네이버만. 네이버가 실패했을 때만 무료 검색으로 대신 찾음 */
+  if (domestic && naverProxy) {
+    const naver = await naverSearch(q, signal);
+    if (!NAVER_ERR.code) return naver;
+    const osm = await photonSearch(q, true, null, signal);
+    if (osm === null) throw new Error('offline');
+    return osm.filter((x) => x.name);
+  }
+  const [naver, osm] = [[], await photonSearch(q, domestic, near, signal)];
   if (!naver.length && osm === null) throw new Error('offline');
   const seen = new Set(naver.map((x) => x.name)); const out = [...naver];
   for (const x of osm || []) { const k = x.name + x.addr; if (!x.name || seen.has(x.name) || seen.has(k)) continue; seen.add(k); out.push(x); }
