@@ -113,8 +113,14 @@ export function viewHome() {
         h('div', { class: 'row' }, nums.map(([n, l]) => h('div', { class: 'c' }, flap(two(n), 'am', 22), h('span', null, l)))),
         h('div', { class: 'legend' }, h('span', null, h('i'), '다녀옴'), h('span', null, h('i', { class: 'pl' }), '예정'))));
   }
-  const dep = h('section', { class: 'homesec' }, h('div', { class: 'sechead' }, h('h2', null, h('i', { class: 'dot am' }), '출발'), h('span', null, '연도 · 여행 · 상태')), up.length ? up.map(tripRow) : phRow());
-  const arr = h('section', { class: 'homesec' }, h('div', { class: 'sechead' }, h('h2', null, h('i', { class: 'dot gr' }), '도착'), h('span', null, '연도 · 여행 · 상태')), past.length ? past.slice(0, innerWidth >= 900 ? 8 : 5).map(tripRow) : phRow());
+  /* 해외·국내 나눠 보기 (국내 지도를 보고 있으면 국내) */
+  let kf = homeKr && view === 'globe' ? 'dom' : (() => { try { return localStorage.getItem('tb-home-kind') || 'all'; } catch (e) { return 'all'; } })();
+  const okKind = (t) => kf === 'all' || (kf === 'dom' ? t.kind === 'dom' : t.kind !== 'dom');
+  const upF = up.filter(okKind); const pastF = past.filter(okKind);
+  const kindTog = h('span', { class: 'dtog', role: 'group', 'aria-label': '여행 종류' }, [['all', '전체'], ['intl', '해외'], ['dom', '국내']].map(([k, l]) =>
+    h('button', { type: 'button', 'aria-pressed': String(kf === k), onclick: () => { try { localStorage.setItem('tb-home-kind', k); } catch (e) { /* */ } if (homeKr && k !== 'dom') homeKr = false; rerender(); } }, l)));
+  const dep = h('section', { class: 'homesec' }, h('div', { class: 'sechead' }, h('h2', null, h('i', { class: 'dot am' }), '출발'), kindTog), upF.length ? upF.map(tripRow) : phRow());
+  const arr = h('section', { class: 'homesec' }, h('div', { class: 'sechead' }, h('h2', null, h('i', { class: 'dot gr' }), '도착'), h('span', null, '연도 · 여행 · 상태')), pastF.length ? pastF.slice(0, innerWidth >= 900 ? 8 : 5).map(tripRow) : phRow());
   const dock = h('div', { class: 'dock' },
     h('button', { type: 'button', class: 'sq', 'aria-label': '여행 목록', onclick: () => go('#/trips') }, ic('list')),
     h('button', { type: 'button', class: 'sq', 'aria-label': '가고 싶은 곳', onclick: () => go('#/wish') }, ic('heart')),
