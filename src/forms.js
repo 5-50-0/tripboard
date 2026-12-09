@@ -253,7 +253,7 @@ export function editExpense(t, e, preset) {
   const bucketBox = h('div'); const amtP = h('p'); const amtK = h('small'); const curBox = h('div'); const catBox = h('div');
   const fTitle = h('input', Object.assign({ type: 'text', value: e.title || '', 'aria-label': '내용' }, KO));
   const fMemo = h('input', Object.assign({ type: 'text', value: e.memo || '', 'aria-label': '메모' }, KO));
-  const gf = isGroup(t) ? groupFields(t, e, () => amt, () => e.currency, isNew) : null;
+  const gf = isGroup(t) ? groupFields(t, e, () => calc(amt), () => e.currency, isNew) : null;
   if (isNew && e.bucket !== 'day' && !e.paidOn) e.paidOn = today();
   const fPaid = h('input', { type: 'date', value: e.paidOn || '', 'aria-label': '결제일' });
   const paidRow = h('label', { class: 'labeled' }, h('span', null, '결제일'), fPaid);
@@ -261,30 +261,48 @@ export function editExpense(t, e, preset) {
     e.bucket === 'day' ? (() => { const s = h('select', { 'aria-label': '날짜' }, days.map((d, i) => h('option', { value: d, selected: d === e.day ? true : null }, `DAY ${i + 1} · ${md(d)}`))); s.addEventListener('change', () => { e.day = s.value; }); return h('button', { type: 'button', 'aria-pressed': 'true' }, s); })()
       : h('button', { type: 'button', 'aria-pressed': 'false', onclick: () => { e.bucket = 'day'; if (!days.includes(e.day)) e.day = days[0]; drawBucket(); } }, '일자별'),
     h('button', { type: 'button', 'aria-pressed': String(e.bucket !== 'day'), onclick: () => { e.bucket = 'pre'; drawBucket(); } }, '전체 경비'))); };
+  /* 계산기: 식(amt)을 받아 결과 금액을 셈. 곱하기·나누기 먼저 */
+  const OPS = '+−×÷';
+  const calc = (x) => {
+    const toks = x.replace(/[+−×÷]$/, '').match(/[0-9.]+|[+−×÷]/g); if (!toks) return '';
+    const n = [+toks[0]]; const o = [];
+    for (let k = 1; k < toks.length; k += 2) { const v = +toks[k + 1]; if (isNaN(v)) break; const op = toks[k];
+      if (op === '×') n[n.length - 1] *= v; else if (op === '÷') n[n.length - 1] = v ? n[n.length - 1] / v : NaN; else { o.push(op); n.push(v); } }
+    let r = n[0]; o.forEach((op, k) => { r = op === '+' ? r + n[k + 1] : r - n[k + 1]; });
+    return isFinite(r) ? Math.round(r * 100) / 100 : '';
+  };
+  const hasOp = () => /[+−×÷]./.test(amt);
+  const exprP = h('p', { class: 'expr' });
   const drawAmt = () => {
-    amtP.textContent = amt === '' ? '0' : num(+amt, 2) + (amt.endsWith('.') ? '.' : '') ; amtP.className = amt === '' ? 'zero' : '';
-    amtK.textContent = e.currency !== 'KRW' ? (rate(t, e.currency) ? won(krw(t, amt, e.currency)) : '환율 없음') : '';
+    const v = calc(amt);
+    exprP.textContent = hasOp() ? amt.replace(/([+−×÷])/g, ' $1 ') : ''; exprP.hidden = !hasOp();
+    amtP.textContent = amt === '' ? '0' : hasOp() || /[+−×÷]$/.test(amt) ? num(v || 0, 2) : num(+amt, 2) + (amt.endsWith('.') ? '.' : '');
+    amtP.className = amt === '' ? 'zero' : '';
+    amtK.textContent = e.currency !== 'KRW' ? (rate(t, e.currency) ? won(krw(t, v || 0, e.currency)) : '환율 없음') : '';
     if (gf) gf.redraw();
   };
   const drawCur = () => curBox.replaceChildren(h('div', { class: 'curseg' }, curOpts(t).map((c) => h('button', { type: 'button', 'aria-pressed': String(e.currency === c), onclick: () => { e.currency = c; drawCur(); drawAmt(); } }, c))));
   const drawCat = () => catBox.replaceChildren(pills(tripCats(t).includes(e.category) ? tripCats(t).map((c) => [c, c]) : [...tripCats(t), e.category].map((c) => [c, c]), (k) => e.category === k, (k) => { e.category = k; drawCat(); }));
   drawBucket(); drawCur(); drawCat(); drawAmt();
   const press = (k) => {
+    const last = amt.slice(-1); const cur = amt.split(/[+−×÷]/).pop();
     if (k === 'del') amt = amt.slice(0, -1);
-    else if (k === '.') { if (!amt.includes('.')) amt = (amt || '0') + '.'; }
-    else { if (amt === '0') amt = ''; const dec = amt.split('.')[1]; if (dec && dec.length >= 2) return; if (amt.replace('.', '').length >= 11) return; amt += k; }
+    else if (OPS.includes(k)) { if (!amt) return; amt = OPS.includes(last) ? amt.slice(0, -1) + k : (last === '.' ? amt.slice(0, -1) : amt) + k; }
+    else if (k === '.') { if (!cur.includes('.')) amt += (cur === '' ? '0' : '') + '.'; }
+    else { if (cur === '0') amt = amt.slice(0, -1); const dec = cur.split('.')[1]; if (dec && dec.length >= 2) return; if (cur.replace('.', '').length >= 11 || amt.length >= 40) return; amt += k; }
     drawAmt();
   };
-  const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del'];
-  const keypad = h('div', { class: 'keypad' }, keys.map((k) => h('button', { type: 'button', 'aria-label': k === 'del' ? '지우기' : k, onclick: () => press(k) }, k === 'del' ? ic('del', 24) : k)));
+  const calcLayout = window.__KP === 'calc';
+  const keys = calcLayout ? ['7', '8', '9', '÷', '4', '5', '6', '×', '1', '2', '3', '−', '.', '0', 'del', '+'] : ['1', '2', '3', '÷', '4', '5', '6', '×', '7', '8', '9', '−', '.', '0', 'del', '+'];
+  const keypad = h('div', { class: 'keypad calc' }, keys.map((k) => h('button', { type: 'button', class: OPS.includes(k) ? 'op' : '', 'aria-label': k === 'del' ? '지우기' : k, onclick: () => press(k) }, k === 'del' ? ic('del', 24) : k)));
   const onKey = (ev) => {
     if (ev.target.tagName === 'INPUT' || ev.target.tagName === 'SELECT' || ev.target.tagName === 'TEXTAREA') return;
-    if (/^[0-9]$/.test(ev.key)) press(ev.key); else if (ev.key === '.') press('.'); else if (ev.key === 'Backspace') press('del'); else if (ev.key === 'Enter') save();
+    if (/^[0-9]$/.test(ev.key)) press(ev.key); else if (ev.key === '.') press('.'); else if (ev.key === '+') press('+'); else if (ev.key === '-') press('−'); else if (ev.key === '*') press('×'); else if (ev.key === '/') { ev.preventDefault(); press('÷'); } else if (ev.key === 'Backspace') press('del'); else if (ev.key === 'Enter') save();
   };
   document.addEventListener('keydown', onKey);
   const save = () => {
-    if (amt === '' || isNaN(+amt)) { toast('금액을 넣어 주세요'); return; }
-    e.amount = +amt; e.title = fTitle.value.trim(); e.memo = fMemo.value.trim(); if (e.bucket !== 'day') { e.day = ''; e.paidOn = fPaid.value || ''; } else delete e.paidOn;
+    const val = calc(amt); if (amt === '' || val === '') { toast('금액을 넣어 주세요'); return; }
+    e.amount = val; e.title = fTitle.value.trim(); e.memo = fMemo.value.trim(); if (e.bucket !== 'day') { e.day = ''; e.paidOn = fPaid.value || ''; } else delete e.paidOn;
     if (gf) gf.collect();
     R.lastCur = R.lastCur || {}; R.lastCur[t.id] = e.currency;
     t.expenses = t.expenses || []; const i = t.expenses.findIndex((x) => x.id === e.id); if (i >= 0) t.expenses[i] = e; else t.expenses.push(e);
@@ -294,7 +312,7 @@ export function editExpense(t, e, preset) {
   openSheet({
     head, cls: 'xsheet', onClose: () => document.removeEventListener('keydown', onKey),
     body: h('div', { class: 'xin form', style: 'gap:14px' },
-      h('div', { class: 'amtline' }, curBox, h('div', { class: 'amt' }, amtP, amtK)),
+      h('div', { class: 'amtline' }, curBox, h('div', { class: 'amt' }, exprP, amtP, amtK)),
       catBox,
       h('label', { class: 'labeled' }, h('span', null, '내용'), fTitle),
       paidRow,

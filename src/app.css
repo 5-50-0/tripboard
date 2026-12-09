@@ -419,6 +419,13 @@ details.paste summary{font-size:13px;color:var(--mu);cursor:pointer;padding:4px 
   .globe{width:auto;height:auto}
   .hero{min-height:0;margin-top:18px}
   .counters{margin-top:12px}
+  .home .homebar{padding-left:0;padding-right:0}
+  .home .viewtoggle{margin:6px 0 0}
+  .home .counters{margin-left:0;margin-right:0}
+  .home .homesec{margin-left:0;margin-right:0}
+  .home .dock{margin:24px 0 0}
+  .home .worldbtn{left:0}
+  .home .hero.kr .counters{width:100%}
   .home .hero-col.st{justify-content:flex-start;padding-top:10px}
   .home .hero-col.st>div:last-child{flex:1;display:flex;flex-direction:column}
   .home .passport{margin:12px 0 0}
@@ -471,3 +478,7 @@ details.paste summary{font-size:13px;color:var(--mu);cursor:pointer;padding:4px 
 .krmap path:hover{stroke:var(--tx);stroke-width:1.2}
 .worldbtn{position:absolute;left:20px;top:0;z-index:2;height:32px;padding:0 12px;border-radius:16px;background:var(--tile);border:1px solid var(--line);font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:6px}
 .hero.kr .counters{width:calc(100% - 40px);align-self:stretch}
+.keypad.calc{grid-template-columns:repeat(4,minmax(0,1fr))}
+.keypad.calc button{height:50px}
+.keypad button.op{background:var(--line);color:var(--amt);font-weight:700}
+.xin .amt p.expr{font-size:15px;font-weight:500;color:var(--mu);margin:0 0 2px;letter-spacing:0}
