@@ -49,14 +49,14 @@ export function dayEntries(t, day) {
 const daySpend = (t, day) => (t.expenses || []).filter((e) => e.bucket === 'day' && e.day === day).reduce((s, e) => s + krw(t, e.amount, e.currency), 0);
 
 /* ---------- shell ---------- */
-const TABS = [['plan', '일정'], ['book', '예약'], ['money', '경비'], ['pot', '공금'], ['route', '루트'], ['info', '정보']];
+const TABS = [['plan', '일정'], ['book', '예약'], ['money', '경비'], ['route', '루트'], ['info', '정보']];
 export function viewTrip(id, tab) {
   const t = D.trips.get(id);
   if (!t) return h('div', { class: 'page' }, h('div', { class: 'top' }, iconbtn('back', '뒤로', () => go('#/')), h('h1', null, D.ready ? '' : '')));
   const wrap = h('div', { class: 'tripwrap', style: t.accent ? `--am:${t.accent};--amt:${t.accent}` : '' },
     h('div', { class: 'top' }, iconbtn('back', '홈', () => go('#/')), h('div', { class: 'tt' }, h('h1', null, t.title || destText(t) || '여행'), cityText(t) ? h('small', null, cityText(t)) : null)),
-    h('nav', { class: 'tabs', role: 'tablist', 'aria-label': '여행 메뉴' }, TABS.filter(([k]) => k !== 'pot' || isGroup(t)).map(([k, l]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === k), onclick: () => go(`#/trip/${t.id}/${k}`, true) }, l))));
-  const body = tab === 'book' ? tabBook(t) : tab === 'money' ? tabMoney(t) : tab === 'pot' && isGroup(t) ? tabPot(t) : tab === 'route' ? tabRoute(t) : tab === 'info' ? infoTab(t) : tabPlan(t);
+    h('nav', { class: 'tabs', role: 'tablist', 'aria-label': '여행 메뉴' }, TABS.map(([k, l]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === k), onclick: () => go(`#/trip/${t.id}/${k}`, true) }, l))));
+  const body = tab === 'book' ? tabBook(t) : tab === 'money' ? tabMoney(t) : tab === 'route' ? tabRoute(t) : tab === 'info' ? infoTab(t) : tabPlan(t);
   wrap.append(body);
   return wrap;
 }
@@ -354,14 +354,14 @@ function tabPot(t) {
 
 function tabMoney(t) {
   const D0 = moneyData(t); const grp = isGroup(t);
-  let m = R.state.money || 'receipt'; if (m === 'settle' && !grp) m = 'receipt';
+  let m = R.state.money || 'receipt'; if ((m === 'settle' || m === 'pot') && !grp) m = 'receipt';
   const missing = [...new Set([...D0.pre, ...D0.day].map((x) => x.currency).filter((c) => c && c !== 'KRW' && !rate(t, c)))];
-  const items = [['receipt', '영수증'], ['list', '내역']]; if (grp) items.push(['settle', '정산']);
+  const items = [['receipt', '영수증'], ['list', '내역']]; if (grp) items.push(['settle', '정산'], ['pot', '공금']);
   return h('div', null,
     missing.length ? h('button', { type: 'button', class: 'banner', onclick: () => go(`#/trip/${t.id}/info`, true) }, `환율 없음 · ${missing.join(', ')}`) : null,
     h('div', { class: 'moneyseg' }, seg(items, m, (k) => { R.state.money = k; rerender(); }, 'big')),
-    m === 'receipt' ? receipt(t, D0) : m === 'list' ? ledger(t, D0) : settleView(t),
-    m !== 'settle' ? fab('지출 추가', () => editExpense(t, null, { bucket: status(t) === 'planned' ? 'pre' : 'day', day: status(t) === 'ongoing' ? today() : t.start })) : null);
+    m === 'receipt' ? receipt(t, D0) : m === 'list' ? ledger(t, D0) : m === 'pot' ? tabPot(t) : settleView(t),
+    m !== 'settle' && m !== 'pot' ? fab('지출 추가', () => editExpense(t, null, { bucket: status(t) === 'planned' ? 'pre' : 'day', day: status(t) === 'ongoing' ? today() : t.start })) : null);
 }
 
 /* ---------- route ---------- */
