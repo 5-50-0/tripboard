@@ -295,6 +295,9 @@ export function editExpense(t, e, preset) {
   const calcLayout = window.__KP === 'calc';
   const keys = calcLayout ? ['7', '8', '9', '÷', '4', '5', '6', '×', '1', '2', '3', '−', '.', '0', 'del', '+'] : ['1', '2', '3', '÷', '4', '5', '6', '×', '7', '8', '9', '−', '.', '0', 'del', '+'];
   const keypad = h('div', { class: 'keypad calc' }, keys.map((k) => h('button', { type: 'button', class: OPS.includes(k) ? 'op' : '', 'aria-label': k === 'del' ? '지우기' : k, onclick: () => press(k) }, k === 'del' ? ic('del', 24) : k)));
+  /* 숫자판은 금액을 누를 때만. 새로 쓸 때는 처음부터 열고, 글 칸을 누르면 닫음 */
+  const setKp = (on) => { keypad.hidden = !on; amtBox.classList.toggle('on', on); };
+  const amtBox = h('div', { class: 'amt tap', role: 'button', tabindex: '0', 'aria-label': '금액 입력', onclick: () => setKp(keypad.hidden) }, exprP, amtP, amtK);
   const onKey = (ev) => {
     if (ev.target.tagName === 'INPUT' || ev.target.tagName === 'SELECT' || ev.target.tagName === 'TEXTAREA') return;
     if (/^[0-9]$/.test(ev.key)) press(ev.key); else if (ev.key === '.') press('.'); else if (ev.key === '+') press('+'); else if (ev.key === '-') press('−'); else if (ev.key === '*') press('×'); else if (ev.key === '/') { ev.preventDefault(); press('÷'); } else if (ev.key === 'Backspace') press('del'); else if (ev.key === 'Enter') save();
@@ -312,7 +315,7 @@ export function editExpense(t, e, preset) {
   openSheet({
     head, cls: 'xsheet', onClose: () => document.removeEventListener('keydown', onKey),
     body: h('div', { class: 'xin form', style: 'gap:14px' },
-      h('div', { class: 'amtline' }, curBox, h('div', { class: 'amt' }, exprP, amtP, amtK)),
+      h('div', { class: 'amtline' }, curBox, amtBox),
       catBox,
       h('label', { class: 'labeled' }, h('span', null, '내용'), fTitle),
       paidRow,
@@ -321,6 +324,8 @@ export function editExpense(t, e, preset) {
     actions: h('div', { style: 'display:flex;flex-direction:column;gap:10px;width:100%' }, keypad,
       h('div', { style: 'display:flex;gap:8px' }, !isNew ? delBtn('이 지출을 지울까요?', () => { t.expenses = (t.expenses || []).filter((x) => x.id !== e.id); closeSheet(); saveTrip(t); }) : null, saveBtn('저장', save))),
   });
+  setKp(isNew);
+  for (const f of [fTitle, fMemo, fPaid]) f.addEventListener('focus', () => setKp(false));
 }
 export function editPot(t, c) {
   const isNew = !c; c = c ? clone(c) : { id: uid(), person: people(t)[0].id, amount: '', currency: curOpts(t)[1] || 'KRW', memo: '' };
