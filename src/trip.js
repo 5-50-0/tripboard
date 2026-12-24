@@ -284,8 +284,11 @@ function settleView(t) {
   const open = G.open; const left = open.filter((x) => !x.settled).length;
   const ckRow = (x) => {
     const sp = x.o.split || { mode: 'all' }; const n = sp.mode === 'some' ? (sp.ids || []).length || people(t).length : people(t).length;
-    return h('li', { class: 'ckrow' }, checkbox(x.settled, null, (v) => { x.o.settled = v; saveTrip(t); }),
-      h('span', { class: 'ti' }, h('b', null, x.o.title || '—'), h('small', null, `${pName(t, x.payer)} 결제 · ${sp.mode === 'custom' ? '금액 직접' : '1/' + n}`)), h('b', null, won(x.a)));
+    /* 줄을 누르면 그 지출·예약 창이 열림 (체크칸은 체크만) */
+    const isBk = (t.bookings || []).includes(x.o);
+    const open = () => (isBk ? editBooking(t, x.o) : editExpense(t, x.o));
+    return h('li', { class: 'ckrow', role: 'button', tabindex: '0', onclick: open, onkeydown: (e) => { if (e.key === 'Enter') open(); } }, checkbox(x.settled, null, (v) => { x.o.settled = v; saveTrip(t); }),
+      h('span', { class: 'ti' }, h('b', null, x.o.title || '—'), h('small', null, `${pName(t, x.payer)} 결제 · ${sp.mode === 'custom' ? '금액 직접' : sp.mode === 'all' ? '전원 1/' + n : '1/' + n}`)), h('b', null, won(x.a)));
   };
   /* 정산할 것 위, 완료된 것은 아래에 접어 둠 */
   const todo = open.filter((x) => !x.settled); const done = open.filter((x) => x.settled);
