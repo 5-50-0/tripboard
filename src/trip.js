@@ -49,14 +49,14 @@ export function dayEntries(t, day) {
 const daySpend = (t, day) => (t.expenses || []).filter((e) => e.bucket === 'day' && e.day === day).reduce((s, e) => s + krw(t, e.amount, e.currency), 0);
 
 /* ---------- shell ---------- */
-const TABS = [['plan', '일정'], ['book', '예약'], ['money', '경비'], ['route', '루트'], ['info', '정보']];
+const TABS = [['plan', '일정'], ['book', '예약'], ['money', '경비'], ['pot', '공금'], ['route', '루트'], ['info', '정보']];
 export function viewTrip(id, tab) {
   const t = D.trips.get(id);
   if (!t) return h('div', { class: 'page' }, h('div', { class: 'top' }, iconbtn('back', '뒤로', () => go('#/')), h('h1', null, D.ready ? '' : '')));
   const wrap = h('div', { class: 'tripwrap', style: t.accent ? `--am:${t.accent};--amt:${t.accent}` : '' },
     h('div', { class: 'top' }, iconbtn('back', '홈', () => go('#/')), h('div', { class: 'tt' }, h('h1', null, t.title || destText(t) || '여행'), cityText(t) ? h('small', null, cityText(t)) : null)),
-    h('nav', { class: 'tabs', role: 'tablist', 'aria-label': '여행 메뉴' }, TABS.map(([k, l]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === k), onclick: () => go(`#/trip/${t.id}/${k}`, true) }, l))));
-  const body = tab === 'book' ? tabBook(t) : tab === 'money' ? tabMoney(t) : tab === 'route' ? tabRoute(t) : tab === 'info' ? infoTab(t) : tabPlan(t);
+    h('nav', { class: 'tabs', role: 'tablist', 'aria-label': '여행 메뉴' }, TABS.filter(([k]) => k !== 'pot' || isGroup(t)).map(([k, l]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === k), onclick: () => go(`#/trip/${t.id}/${k}`, true) }, l))));
+  const body = tab === 'book' ? tabBook(t) : tab === 'money' ? tabMoney(t) : tab === 'pot' && isGroup(t) ? tabPot(t) : tab === 'route' ? tabRoute(t) : tab === 'info' ? infoTab(t) : tabPlan(t);
   wrap.append(body);
   return wrap;
 }
@@ -300,7 +300,12 @@ function settleView(t) {
     done.length ? h('li', null, h('button', { type: 'button', class: 'donetog', 'aria-expanded': String(showDone), onclick: () => { R.state.showDone = !showDone; rerender(); } },
       h('span', null, `정산 완료 ${done.length}건`), ic(showDone ? 'up' : 'down', 18))) : null,
     showDone ? done.map(ckRow) : null);
-  /* 공금 지갑: 통화별 카드 */
+  return h('div', null, card,
+    h('section', { class: 'sec' }, boardhead('정산할 항목', 'am', left ? `${left}건 남음` : ''), cks),
+    h('section', { class: 'sec', style: 'margin-bottom:24px' }, boardhead('사람별', 'gr', '같이 나눈 지출'), rows));
+}
+/* ---------- 공금 ---------- */
+function tabPot(t) {
   const PW = potWallet(t);
   const pf = (cur, v) => (cur === 'KRW' ? won(v) : `${num(v, 2)}`);
   const wallet = PW.list.map((w) => {
@@ -309,21 +314,44 @@ function settleView(t) {
     const line = (label, val, sub, onclick, openState) => h(onclick ? 'button' : 'div', { type: onclick ? 'button' : null, class: 'wl', onclick },
       h('span', { class: 'wk' }, label), h('b', null, val), h('small', null, sub || ''), onclick ? ic(openState ? 'up' : 'down', 16) : h('i'));
     return h('div', { class: 'wallet' },
-      h('div', { class: 'wh' }, flap(w.cur, 'am', 13), h('span', { class: 'wleft' }, h('small', null, '남은 돈'), h('b', null, pf(w.cur, w.left)))),
+      h('div', { class: 'wh' }, flap(w.cur, 'am', 13)),
       w.inSum ? line('모은 돈', pf(w.cur, w.inSum), inTxt, () => { R.state[k + 'r'] = !openRec; rerender(); }, openRec) : null,
       openRec ? h('div', { class: 'wsub' }, w.recs.filter((r) => (r.kind || 'in') === 'in').map((r) => h('button', { type: 'button', class: 'wrec', onclick: () => editPot(t, r) }, h('span', null, `${pName(t, r.person)} 넣음${r.memo ? ' · ' + r.memo : ''}`), h('b', null, fmtAmt(r.amount, r.currency))))) : null,
       w.fxIn || w.fxOut ? line('환전', (w.fxIn - w.fxOut >= 0 ? '+' : '−') + pf(w.cur, Math.abs(w.fxIn - w.fxOut)), '', () => { R.state[k + 'x'] = !R.state[k + 'x']; rerender(); }, !!R.state[k + 'x']) : null,
       R.state[k + 'x'] ? h('div', { class: 'wsub' }, w.recs.filter((r) => r.kind === 'fx').map((r) => h('button', { type: 'button', class: 'wrec', onclick: () => editPot(t, r) }, h('span', null, r.memo || '환전'), h('b', null, `${fmtAmt(r.amount, r.currency)} → ${fmtAmt(r.toAmount, r.toCurrency)}`)))) : null,
       line('쓴 돈', pf(w.cur, w.spent), w.spentList.length ? `${w.spentList.length}건` : '', w.spentList.length ? () => { R.state[k] = !openSp; rerender(); } : null, openSp),
       openSp ? h('div', { class: 'wsub' }, w.spentList.map((x) => h('button', { type: 'button', class: 'wrec', onclick: () => (x.bk ? editBooking(t, x.o) : editExpense(t, x.o)) }, h('span', null, x.o.title || x.o.category || '—'), h('b', null, fmtAmt(x.o.amount, x.o.currency))))) : null,
-      Math.abs(w.left) > 0.005 ? line('돌려받기', '', PW.P.map((p) => `${shortName(p.name)} ${pf(w.cur, w.back[p.id])}`).join(' · ')) : null);
+      h('div', { class: 'wl wend' }, h('span', { class: 'wk' }, '남은 돈'), h('b', null, pf(w.cur, w.left)), h('small'), h('i')));
   });
-  return h('div', null, card,
-    h('section', { class: 'sec' }, boardhead('공금 지갑', 'am'), wallet,
-      h('div', { style: 'display:flex;gap:8px;margin-top:10px' }, h('button', { type: 'button', class: 'btn sm', onclick: () => editPot(t, null, 'in') }, '+ 공금 넣기'), h('button', { type: 'button', class: 'btn sm', onclick: () => editPot(t, null, 'fx') }, '환전'))),
-    h('section', { class: 'sec' }, boardhead('정산할 항목', 'am', left ? `${left}건 남음` : ''), cks),
-    h('section', { class: 'sec', style: 'margin-bottom:24px' }, boardhead('사람별', 'gr', '같이 나눈 지출'), rows));
+  const sum = h('div', { class: 'potsum' }, PW.list.length ? PW.list.map((w) => h('div', null, flap(w.cur, 'am', 12), h('b', null, pf(w.cur, w.left)))) : h('div', null, h('b', null, '0')));
+  /* 전체 기록: 넣기·환전·공금 지출, 날짜순 */
+  const dOf = (x) => x.o.day || x.o.paidOn || x.o.startDate || '';
+  const log = [
+    ...(t.pot || []).map((r) => ({ d: r.date || '', r })),
+    ...PW.list.flatMap((w) => w.spentList).map((x) => ({ d: dOf(x), x })),
+  ].sort((a, b) => (a.d || '0').localeCompare(b.d || '0'));
+  const logRow = (e) => {
+    if (e.r) {
+      const r = e.r; const fx = r.kind === 'fx';
+      return h('li', null, h('button', { type: 'button', class: 'plog', onclick: () => editPot(t, r) }, h('span', { class: 'pd' }, md(e.d)),
+        h('span', { class: 'ti' }, h('b', null, fx ? (r.memo || '환전') : `${pName(t, r.person)} 넣음`), h('small', null, fx ? `${fmtAmt(r.amount, r.currency)} → ` : (r.memo || ''))),
+        h('b', { class: 'plus' }, '+' + fmtAmt(fx ? r.toAmount : r.amount, fx ? r.toCurrency : r.currency))));
+    }
+    const x = e.x;
+    return h('li', null, h('button', { type: 'button', class: 'plog', onclick: () => (x.bk ? editBooking(t, x.o) : editExpense(t, x.o)) }, h('span', { class: 'pd' }, md(e.d)),
+      h('span', { class: 'ti' }, h('b', null, x.o.title || x.o.category || '—'), h('small', null, x.o.category || '')),
+      h('b', { class: 'minus' }, '−' + fmtAmt(x.o.amount, x.o.currency))));
+  };
+  const back = PW.list.filter((w) => Math.abs(w.left) > 0.005);
+  const backTbl = h('ul', { class: 'ptable pback' }, h('li', { class: 'hd', 'aria-hidden': 'true' }, h('b', { style: 'font-size:11px;font-weight:400' }, '이름'), ...back.map((w) => h('span', null, w.cur))),
+    PW.P.map((p) => h('li', null, h('b', null, p.name), ...back.map((w) => h('span', null, pf(w.cur, w.back[p.id]))))));
+  return h('div', null, sum,
+    h('section', { class: 'sec' }, boardhead('통화별 지갑', 'am'), PW.list.length ? wallet : h('div', { class: 'empty-row' }, '—')),
+    h('section', { class: 'sec' }, boardhead('전체 기록', 'am', log.length ? `${log.length}건` : ''), h('ul', { class: 'board' }, log.length ? log.map(logRow) : h('li', { class: 'empty-row' }, '—'))),
+    back.length ? h('section', { class: 'sec', style: 'margin-bottom:24px' }, boardhead('돌려받기', 'gr', '넣은 비율대로'), backTbl) : null,
+    fab('공금 기록', () => editPot(t, null, 'in')));
 }
+
 function tabMoney(t) {
   const D0 = moneyData(t); const grp = isGroup(t);
   let m = R.state.money || 'receipt'; if (m === 'settle' && !grp) m = 'receipt';

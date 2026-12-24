@@ -502,3 +502,14 @@ details.paste summary{font-size:13px;color:var(--mu);cursor:pointer;padding:4px 
 .wallet .wrec span{color:var(--mu)}
 .wallet .wrec b{font-weight:500;font-variant-numeric:tabular-nums}
 .currow.m{grid-template-columns:auto minmax(0,1fr) auto auto}
+.potsum{display:flex;flex-wrap:wrap;gap:10px;margin:16px 20px 0}
+.potsum>div{flex:1 1 140px;display:flex;flex-direction:column;gap:6px;padding:14px;border-radius:12px;background:var(--tile);border:1px solid var(--line)}
+.potsum b{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+.plog{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;padding:11px 2px;text-align:left}
+.plog .pd{font-size:12px;color:var(--mu);font-variant-numeric:tabular-nums}
+.plog .ti{display:flex;flex-direction:column;min-width:0}
+.plog .ti small{font-size:12px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plog>b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.plog .plus{color:var(--am)}
+.ptable.pback li{grid-template-columns:62px repeat(2,minmax(0,1fr))}
+.wallet .wl.wend{background:var(--bg)}.wallet .wl.wend b{color:var(--am);font-size:16px}

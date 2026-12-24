@@ -329,13 +329,14 @@ export function editExpense(t, e, preset) {
 }
 export function editPot(t, c, kind0) {
   const isNew = !c; const P = people(t); const cur0 = curOpts(t)[1] || 'KRW';
-  c = c ? clone(c) : { id: uid(), kind: kind0 || 'in', person: P[0].id, amount: '', currency: cur0, toAmount: '', toCurrency: curOpts(t)[2] || 'KRW', memo: '' };
+  c = c ? clone(c) : { id: uid(), kind: kind0 || 'in', person: P[0].id, amount: '', currency: cur0, toAmount: '', toCurrency: curOpts(t)[2] || 'KRW', memo: '', date: today() };
   let kind = c.kind || 'in';
   const box = h('div', { class: 'form' });
   const fP = select(P.map((p) => [p.id, p.name]), c.person); const fA = numInp(c.amount, { inputmode: 'decimal', 'aria-label': '금액' }); const fC = select(curOpts(t), c.currency);
   const fA2 = numInp(c.toAmount, { inputmode: 'decimal', 'aria-label': '바꾼 금액' }); const fC2 = select(curOpts(t), c.toCurrency || 'KRW');
-  const fM = inp(c.memo, { 'aria-label': '메모' });
+  const fM = inp(c.memo, { 'aria-label': '메모' }); const fD = inp(c.date || '', { type: 'date', 'aria-label': '날짜' });
   const draw = () => box.replaceChildren(...[seg([['in', '넣기'], ['fx', '환전']], kind, (k) => { kind = k; draw(); }),
+    field('날짜', fD),
     kind === 'in' ? field('넣은 사람', fP) : null,
     h('div', { class: 'amtbox' }, field(kind === 'in' ? '통화' : '낸 통화', fC), field(kind === 'in' ? '금액' : '낸 금액', fA)),
     kind === 'fx' ? h('div', { class: 'amtbox' }, field('받은 통화', fC2), field('받은 금액', fA2)) : null,
@@ -347,7 +348,7 @@ export function editPot(t, c, kind0) {
       saveBtn('저장', () => {
         if (fA.value === '' || (kind === 'fx' && fA2.value === '')) { toast('금액을 넣어 주세요'); return; }
         if (kind === 'fx' && fC.value === fC2.value) { toast('서로 다른 통화를 골라 주세요'); return; }
-        Object.assign(c, { kind, amount: +fA.value, currency: fC.value, memo: fM.value.trim() });
+        Object.assign(c, { kind, amount: +fA.value, currency: fC.value, memo: fM.value.trim(), date: fD.value });
         if (kind === 'in') { c.person = fP.value; delete c.toAmount; delete c.toCurrency; } else { c.toAmount = +fA2.value; c.toCurrency = fC2.value; delete c.person; }
         t.pot = t.pot || []; const i = t.pot.findIndex((x) => x.id === c.id); if (i >= 0) t.pot[i] = c; else t.pot.push(c); closeSheet(); saveTrip(t);
       })],
