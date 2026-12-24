@@ -273,7 +273,7 @@ function ledger(t, D0) {
   const days = tripDays(t); const grp = isGroup(t);
   const row = (x) => {
     const o = x.e || x.b; const sub = [x.paid ? paidLabel(x.paid) : '', x.memo, grp ? pName(t, payerOf(t, o)) + ' 결제' : ''].filter(Boolean).join(' · ');
-    return h('button', { type: 'button', class: 'xrow' + (grp && o.settled ? ' done' : ''), onclick: () => (x.auto ? editBooking(t, x.b) : editExpense(t, x.e)) },
+    return h('button', { type: 'button', class: 'xrow', onclick: () => (x.auto ? editBooking(t, x.b) : editExpense(t, x.e)) },
       h('span', null, flap(x.cat || '기타', 'tx', 13)), h('span', { class: 'ti' }, h('b', null, x.title || '—'), sub ? h('small', null, sub) : null),
       amtCell(t, x.amount, x.currency));
   };

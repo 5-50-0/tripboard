@@ -166,7 +166,6 @@ a{color:inherit}
 .xrow .amt b{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
 .xrow .amt small{font-size:12px;color:var(--mu);font-variant-numeric:tabular-nums}
 .xrow.dragging{background:var(--tile);box-shadow:var(--shadow);position:relative;z-index:2}
-.xrow.done .ti b{color:var(--mu)}
 .xh{display:grid;grid-template-columns:70px minmax(0,1fr) auto;gap:10px;padding:6px 0 4px;font-size:11px;color:var(--mu)}
 .grouphead{margin-top:16px;display:flex;align-items:center;justify-content:space-between;padding-bottom:7px;border-bottom:1px solid var(--line)}
 .grouphead span{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700}
