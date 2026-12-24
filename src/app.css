@@ -482,3 +482,4 @@ details.paste summary{font-size:13px;color:var(--mu);cursor:pointer;padding:4px 
 .keypad.calc button{height:50px}
 .keypad button.op{background:var(--line);color:var(--amt);font-weight:700}
 .xin .amt p.expr{font-size:15px;font-weight:500;color:var(--mu);margin:0 0 2px;letter-spacing:0}
+.donetog{width:100%;display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);font-size:13px;color:var(--mu)}

@@ -282,11 +282,18 @@ function settleView(t) {
     G.P.map((p) => h('li', null, h('b', null, p.name), h('span', null, num(G.paid[p.id] + G.contrib[p.id])), h('span', null, num(G.share[p.id])),
       h('span', { class: G.net[p.id] > 0.5 ? 'plus' : G.net[p.id] < -0.5 ? 'minus' : '' }, (G.net[p.id] > 0.5 ? '+' : G.net[p.id] < -0.5 ? '−' : '') + num(Math.abs(G.net[p.id]))))));
   const open = G.open; const left = open.filter((x) => !x.settled).length;
-  const cks = h('ul', { class: 'board' }, open.length ? open.map((x) => {
+  const ckRow = (x) => {
     const sp = x.o.split || { mode: 'all' }; const n = sp.mode === 'some' ? (sp.ids || []).length || people(t).length : people(t).length;
     return h('li', { class: 'ckrow' }, checkbox(x.settled, null, (v) => { x.o.settled = v; saveTrip(t); }),
       h('span', { class: 'ti' }, h('b', null, x.o.title || '—'), h('small', null, `${pName(t, x.payer)} 결제 · ${sp.mode === 'custom' ? '금액 직접' : '1/' + n}`)), h('b', null, won(x.a)));
-  }) : h('li', { class: 'empty-row' }, '—'));
+  };
+  /* 정산할 것 위, 완료된 것은 아래에 접어 둠 */
+  const todo = open.filter((x) => !x.settled); const done = open.filter((x) => x.settled);
+  const showDone = !!R.state.showDone;
+  const cks = h('ul', { class: 'board' }, todo.length ? todo.map(ckRow) : h('li', { class: 'empty-row' }, '—'),
+    done.length ? h('li', null, h('button', { type: 'button', class: 'donetog', 'aria-expanded': String(showDone), onclick: () => { R.state.showDone = !showDone; rerender(); } },
+      h('span', null, `정산 완료 ${done.length}건`), ic(showDone ? 'up' : 'down', 18))) : null,
+    showDone ? done.map(ckRow) : null);
   const potRows = (t.pot || []).map((c) => h('button', { type: 'button', class: 'xrow', onclick: () => editPot(t, c) }, h('span', null, flap(shortName(pName(t, c.person)), 'tx', 13)), h('span', { class: 'ti' }, h('b', null, c.memo || '공금')),
     h('span', { class: 'amt' }, h('b', null, won(krw(t, c.amount, c.currency))), c.currency !== 'KRW' ? h('small', null, fmtAmt(c.amount, c.currency)) : null)));
   return h('div', null, card,
