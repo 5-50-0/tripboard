@@ -138,7 +138,7 @@ function amtCell(t, amount, cur) {
 function expenseRow(t, e, grip) {
   const grp = isGroup(t); const payer = grp ? payerOf(t, e) : null;
   const sub = [e.memo, grp ? pName(t, payer) + ' 결제' : ''].filter(Boolean).join(' · ');
-  return h('button', { type: 'button', class: 'xrow' + (grp && e.settled ? ' done' : ''), 'data-id': e.id, onclick: (ev) => { if (ev.currentTarget.parentNode._dragged) return; editExpense(t, e); } },
+  return h('button', { type: 'button', class: 'xrow', 'data-id': e.id, onclick: (ev) => { if (ev.currentTarget.parentNode._dragged) return; editExpense(t, e); } },
     h('span', null, flap(e.category || '기타', 'tx', 13)),
     h('span', { class: 'ti' }, h('b', null, e.title || e.category || '—'), sub ? h('small', null, sub) : null),
     amtCell(t, e.amount, e.currency),
