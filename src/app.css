@@ -518,3 +518,6 @@ details.paste summary{font-size:13px;color:var(--mu);cursor:pointer;padding:4px 
 .rph{font-size:11px;opacity:.6;padding:6px 0 2px}
 .rph span+span,.rpr span+span{text-align:right;min-width:72px}
 .rpr{font-size:13px;padding:3px 0}
+.fxrate{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-radius:10px;background:var(--tile);border:1px dashed var(--line);font-size:13px}
+.fxrate span{color:var(--mu)}
+.fxrate b{font-size:16px;color:var(--am);font-variant-numeric:tabular-nums}

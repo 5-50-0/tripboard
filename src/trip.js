@@ -366,19 +366,29 @@ function fxView(t) {
   const P = people(t); const grp = P.length >= 2; const L = (t.fx || []).slice().sort((a, b) => (a.date || '0').localeCompare(b.date || '0'));
   /* 받은 통화별로 묶고, 든 원화로 평균 환율 계산 (외화→외화는 그 외화의 실제 평균 환율, 없으면 여행 환율) */
   const avgK = {};
-  for (const r of L) if (r.currency === 'KRW') { const q = avgK[r.toCurrency] = avgK[r.toCurrency] || { k: 0, n: 0 }; q.k += +r.amount || 0; q.n += +r.toAmount || 0; }
-  const toK = (r) => (r.currency === 'KRW' ? +r.amount || 0 : (+r.amount || 0) * (avgK[r.currency] && avgK[r.currency].n ? avgK[r.currency].k / avgK[r.currency].n : rate(t, r.currency)));
-  const by = new Map();
-  for (const r of L) { if (!by.has(r.toCurrency)) by.set(r.toCurrency, { to: r.toCurrency, got: 0, k: 0, per: {} }); const g = by.get(r.toCurrency); const k = toK(r); g.got += +r.toAmount || 0; g.k += k; const q = g.per[r.person] = g.per[r.person] || { got: 0, k: 0 }; q.got += +r.toAmount || 0; q.k += k; }
+  for (const r of L) if (r.currency === 'KRW' && r.toCurrency !== 'KRW') { const q = avgK[r.toCurrency] = avgK[r.toCurrency] || { k: 0, n: 0 }; q.k += +r.amount || 0; q.n += +r.toAmount || 0; }
+  const kOf = (v, c) => (c === 'KRW' || !c ? +v || 0 : (+v || 0) * (avgK[c] && avgK[c].n ? avgK[c].k / avgK[c].n : rate(t, c)));
+  const by = new Map(); const G = (c) => { if (!by.has(c)) by.set(c, { to: c, got: 0, k: 0, fee: 0, atm: 0, per: {} }); return by.get(c); };
+  for (const r of L) {
+    const g = G(r.toCurrency); g.fee += kOf(r.fee, r.feeCurrency);
+    if (r.currency === r.toCurrency) { g.atm += +r.toAmount || 0; continue; }
+    const k = kOf(r.amount, r.currency); g.got += +r.toAmount || 0; g.k += k;
+    const q = g.per[r.person] = g.per[r.person] || { got: 0, k: 0 }; q.got += +r.toAmount || 0; q.k += k;
+  }
   const fa = (v, c) => (c === 'KRW' ? won(v) : num(v, 2));
   const rt = (k, got) => (got ? won(k / got) : '—');
+  const wl = (k, v, sub) => h('div', { class: 'wl' }, h('span', { class: 'wk' }, k), h('b', null, v), h('small', null, sub || ''), h('i'));
   const cards = [...by.values()].map((g) => h('div', { class: 'wallet' },
     h('div', { class: 'wh' }, flap(g.to, 'am', 13)),
-    h('div', { class: 'wl' }, h('span', { class: 'wk' }, '바꾼 돈'), h('b', null, fa(g.got, g.to)), h('small', null, won(g.k)), h('i')),
-    h('div', { class: 'wl' }, h('span', { class: 'wk' }, '평균 환율'), h('b', null, rt(g.k, g.got)), h('small', null, `1 ${g.to}`), h('i')),
-    grp ? P.filter((p) => g.per[p.id]).map((p) => h('div', { class: 'wl' }, h('span', { class: 'wk' }, shortName(p.name)), h('b', null, fa(g.per[p.id].got, g.to)), h('small', null, `${won(g.per[p.id].k)} · ${rt(g.per[p.id].k, g.per[p.id].got)}`), h('i'))) : null));
+    g.got ? wl('바꾼 돈', fa(g.got, g.to), won(g.k)) : null,
+    g.got ? wl('평균 환율', rt(g.k, g.got), `1 ${g.to}`) : null,
+    g.atm ? wl('ATM 인출', fa(g.atm, g.to), '카드 잔액 → 현금') : null,
+    g.fee ? wl('수수료', won(g.fee), g.got ? `포함 환율 ${rt(g.k + g.fee, g.got)}` : '') : null,
+    grp ? P.filter((p) => g.per[p.id]).map((p) => wl(shortName(p.name), fa(g.per[p.id].got, g.to), `${won(g.per[p.id].k)} · ${rt(g.per[p.id].k, g.per[p.id].got)}`)) : null));
+  const ML = { cash: '현금 환전', card: '카드 충전', atm: 'ATM 인출' };
   const row = (r) => h('li', null, h('button', { type: 'button', class: 'plog', onclick: () => editFx(t, r) }, h('span', { class: 'pd' }, md(r.date)),
-    h('span', { class: 'ti' }, h('b', null, (grp ? pName(t, r.person) + ' · ' : '') + (r.method === 'card' ? '트래블카드' : '현금')), h('small', null, [fmtAmt(r.amount, r.currency) + ' →', r.memo].filter(Boolean).join(' · '))),
+    h('span', { class: 'ti' }, h('b', null, (grp ? pName(t, r.person) + ' · ' : '') + (ML[r.method] || '현금 환전')),
+      h('small', null, [fmtAmt(r.amount, r.currency) + ' →', +r.fee ? '수수료 ' + fmtAmt(r.fee, r.feeCurrency || 'KRW') : '', r.memo].filter(Boolean).join(' · '))),
     h('b', { class: 'plus' }, '+' + fmtAmt(r.toAmount, r.toCurrency))));
   return h('div', null,
     h('section', { class: 'sec' }, boardhead('통화별', 'am'), cards.length ? cards : h('div', { class: 'empty-row' }, '—')),
