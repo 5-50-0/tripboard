@@ -253,14 +253,6 @@ export function editExpense(t, e, preset) {
   const bucketBox = h('div'); const amtP = h('p'); const amtK = h('small'); const curBox = h('div'); const catBox = h('div');
   const fTitle = h('input', Object.assign({ type: 'text', value: e.title || '', 'aria-label': '내용' }, KO));
   const fMemo = h('input', Object.assign({ type: 'text', value: e.memo || '', 'aria-label': '메모' }, KO));
-  const gf = isGroup(t) ? groupFields(t, e, () => calc(amt), () => e.currency, isNew) : null;
-  if (isNew && e.bucket !== 'day' && !e.paidOn) e.paidOn = today();
-  const fPaid = h('input', { type: 'date', value: e.paidOn || '', 'aria-label': '결제일' });
-  const paidRow = h('label', { class: 'labeled' }, h('span', null, '결제일'), fPaid);
-  const drawBucket = () => { paidRow.hidden = e.bucket === 'day'; if (e.bucket !== 'day' && !fPaid.value) fPaid.value = today(); bucketBox.replaceChildren(h('div', { class: 'bucket' },
-    e.bucket === 'day' ? (() => { const s = h('select', { 'aria-label': '날짜' }, days.map((d, i) => h('option', { value: d, selected: d === e.day ? true : null }, `DAY ${i + 1} · ${md(d)}`))); s.addEventListener('change', () => { e.day = s.value; }); return h('button', { type: 'button', 'aria-pressed': 'true' }, s); })()
-      : h('button', { type: 'button', 'aria-pressed': 'false', onclick: () => { e.bucket = 'day'; if (!days.includes(e.day)) e.day = days[0]; drawBucket(); } }, '일자별'),
-    h('button', { type: 'button', 'aria-pressed': String(e.bucket !== 'day'), onclick: () => { e.bucket = 'pre'; drawBucket(); } }, '전체 경비'))); };
   /* 계산기: 식(amt)을 받아 결과 금액을 셈. 곱하기·나누기 먼저 */
   const OPS = '+−×÷';
   const calc = (x) => {
@@ -271,6 +263,14 @@ export function editExpense(t, e, preset) {
     let r = n[0]; o.forEach((op, k) => { r = op === '+' ? r + n[k + 1] : r - n[k + 1]; });
     return isFinite(r) ? Math.round(r * 100) / 100 : '';
   };
+  const gf = isGroup(t) ? groupFields(t, e, () => calc(amt), () => e.currency, isNew) : null;
+  if (isNew && e.bucket !== 'day' && !e.paidOn) e.paidOn = today();
+  const fPaid = h('input', { type: 'date', value: e.paidOn || '', 'aria-label': '결제일' });
+  const paidRow = h('label', { class: 'labeled' }, h('span', null, '결제일'), fPaid);
+  const drawBucket = () => { paidRow.hidden = e.bucket === 'day'; if (e.bucket !== 'day' && !fPaid.value) fPaid.value = today(); bucketBox.replaceChildren(h('div', { class: 'bucket' },
+    e.bucket === 'day' ? (() => { const s = h('select', { 'aria-label': '날짜' }, days.map((d, i) => h('option', { value: d, selected: d === e.day ? true : null }, `DAY ${i + 1} · ${md(d)}`))); s.addEventListener('change', () => { e.day = s.value; }); return h('button', { type: 'button', 'aria-pressed': 'true' }, s); })()
+      : h('button', { type: 'button', 'aria-pressed': 'false', onclick: () => { e.bucket = 'day'; if (!days.includes(e.day)) e.day = days[0]; drawBucket(); } }, '일자별'),
+    h('button', { type: 'button', 'aria-pressed': String(e.bucket !== 'day'), onclick: () => { e.bucket = 'pre'; drawBucket(); } }, '전체 경비'))); };
   const hasOp = () => /[+−×÷]./.test(amt);
   const exprP = h('p', { class: 'expr' });
   const drawAmt = () => {
