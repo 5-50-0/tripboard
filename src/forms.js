@@ -327,6 +327,34 @@ export function editExpense(t, e, preset) {
   setKp(isNew);
   for (const f of [fTitle, fMemo, fPaid]) f.addEventListener('focus', () => setKp(false));
 }
+/* ---------- 개인 환전 기록 (정산과 무관) ---------- */
+export function editFx(t, c) {
+  const isNew = !c; const P = people(t); const grp = P.length >= 2;
+  c = c ? clone(c) : { id: uid(), person: P[0].id, date: today(), amount: '', currency: 'KRW', toAmount: '', toCurrency: curOpts(t)[1] || 'KRW', method: 'cash', memo: '' };
+  let method = c.method || 'cash';
+  const fP = select(P.map((p) => [p.id, p.name]), c.person); const fD = inp(c.date || '', { type: 'date', 'aria-label': '날짜' });
+  const fA = numInp(c.amount, { inputmode: 'decimal', 'aria-label': '낸 금액' }); const fC = select(curOpts(t), c.currency);
+  const fA2 = numInp(c.toAmount, { inputmode: 'decimal', 'aria-label': '받은 금액' }); const fC2 = select(curOpts(t), c.toCurrency);
+  const fM = inp(c.memo, { 'aria-label': '메모' });
+  const box = h('div', { class: 'form' });
+  const draw = () => box.replaceChildren(...[field('날짜', fD), grp ? field('바꾼 사람', fP) : null,
+    fieldDiv('방식', seg([['cash', '현금'], ['card', '트래블카드']], method, (k) => { method = k; draw(); })),
+    h('div', { class: 'amtbox' }, field('낸 통화', fC), field('낸 금액', fA)),
+    h('div', { class: 'amtbox' }, field('받은 통화', fC2), field('받은 금액', fA2)),
+    field('메모', fM)].filter(Boolean));
+  draw();
+  openSheet({
+    title: '환전', body: box,
+    actions: [!isNew ? delBtn('이 환전 기록을 지울까요?', () => { t.fx = (t.fx || []).filter((x) => x.id !== c.id); closeSheet(); saveTrip(t); }) : null,
+      saveBtn('저장', () => {
+        if (fA.value === '' || fA2.value === '') { toast('금액을 넣어 주세요'); return; }
+        if (fC.value === fC2.value) { toast('서로 다른 통화를 골라 주세요'); return; }
+        Object.assign(c, { person: fP.value, date: fD.value, amount: +fA.value, currency: fC.value, toAmount: +fA2.value, toCurrency: fC2.value, method, memo: fM.value.trim() });
+        t.fx = t.fx || []; const i = t.fx.findIndex((x) => x.id === c.id); if (i >= 0) t.fx[i] = c; else t.fx.push(c); closeSheet(); saveTrip(t);
+      })],
+  });
+}
+
 export function editPot(t, c, kind0) {
   const isNew = !c; const P = people(t); const cur0 = curOpts(t)[1] || 'KRW';
   c = c ? clone(c) : { id: uid(), kind: kind0 || 'in', person: P[0].id, amount: '', currency: cur0, toAmount: '', toCurrency: curOpts(t)[2] || 'KRW', memo: '', date: today() };

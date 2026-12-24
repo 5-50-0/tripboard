@@ -5,7 +5,7 @@ import {
 import { D, saveTrip } from './fb.js';
 import { R, go, rerender } from './router.js';
 import { seg, boardhead, fab, iconbtn, checkbox } from './ui.js';
-import { editItem, editStop, editBooking, editExpense, editPot, editDayNote, infoTab } from './forms.js';
+import { editItem, editStop, editBooking, editExpense, editPot, editFx, editDayNote, infoTab } from './forms.js';
 import { makeMap, numIcon, ROUTE_COLORS, whenAttached, L } from './map.js';
 import { destText, cityText, airport } from './geo.js';
 
@@ -352,16 +352,41 @@ function tabPot(t) {
     fab('공금 기록', () => editPot(t, null, 'in')));
 }
 
+/* ---------- 개인 환전 기록 ---------- */
+function fxView(t) {
+  const P = people(t); const grp = P.length >= 2; const L = (t.fx || []).slice().sort((a, b) => (a.date || '0').localeCompare(b.date || '0'));
+  /* 받은 통화별로 묶고, 든 원화로 평균 환율 계산 (외화→외화는 그 외화의 실제 평균 환율, 없으면 여행 환율) */
+  const avgK = {};
+  for (const r of L) if (r.currency === 'KRW') { const q = avgK[r.toCurrency] = avgK[r.toCurrency] || { k: 0, n: 0 }; q.k += +r.amount || 0; q.n += +r.toAmount || 0; }
+  const toK = (r) => (r.currency === 'KRW' ? +r.amount || 0 : (+r.amount || 0) * (avgK[r.currency] && avgK[r.currency].n ? avgK[r.currency].k / avgK[r.currency].n : rate(t, r.currency)));
+  const by = new Map();
+  for (const r of L) { if (!by.has(r.toCurrency)) by.set(r.toCurrency, { to: r.toCurrency, got: 0, k: 0, per: {} }); const g = by.get(r.toCurrency); const k = toK(r); g.got += +r.toAmount || 0; g.k += k; const q = g.per[r.person] = g.per[r.person] || { got: 0, k: 0 }; q.got += +r.toAmount || 0; q.k += k; }
+  const fa = (v, c) => (c === 'KRW' ? won(v) : num(v, 2));
+  const rt = (k, got) => (got ? won(k / got) : '—');
+  const cards = [...by.values()].map((g) => h('div', { class: 'wallet' },
+    h('div', { class: 'wh' }, flap(g.to, 'am', 13)),
+    h('div', { class: 'wl' }, h('span', { class: 'wk' }, '바꾼 돈'), h('b', null, fa(g.got, g.to)), h('small', null, won(g.k)), h('i')),
+    h('div', { class: 'wl' }, h('span', { class: 'wk' }, '평균 환율'), h('b', null, rt(g.k, g.got)), h('small', null, `1 ${g.to}`), h('i')),
+    grp ? P.filter((p) => g.per[p.id]).map((p) => h('div', { class: 'wl' }, h('span', { class: 'wk' }, shortName(p.name)), h('b', null, fa(g.per[p.id].got, g.to)), h('small', null, `${won(g.per[p.id].k)} · ${rt(g.per[p.id].k, g.per[p.id].got)}`), h('i'))) : null));
+  const row = (r) => h('li', null, h('button', { type: 'button', class: 'plog', onclick: () => editFx(t, r) }, h('span', { class: 'pd' }, md(r.date)),
+    h('span', { class: 'ti' }, h('b', null, (grp ? pName(t, r.person) + ' · ' : '') + (r.method === 'card' ? '트래블카드' : '현금')), h('small', null, [fmtAmt(r.amount, r.currency) + ' →', r.memo].filter(Boolean).join(' · '))),
+    h('b', { class: 'plus' }, '+' + fmtAmt(r.toAmount, r.toCurrency))));
+  return h('div', null,
+    h('section', { class: 'sec' }, boardhead('통화별', 'am'), cards.length ? cards : h('div', { class: 'empty-row' }, '—')),
+    h('section', { class: 'sec', style: 'margin-bottom:24px' }, boardhead('환전 기록', 'am', L.length ? `${L.length}건` : ''), h('ul', { class: 'board' }, L.length ? L.map(row) : h('li', { class: 'empty-row' }, '—'))),
+    fab('환전 추가', () => editFx(t, null)));
+}
+
 function tabMoney(t) {
   const D0 = moneyData(t); const grp = isGroup(t);
-  let m = R.state.money || 'receipt'; if ((m === 'settle' || m === 'pot') && !grp) m = 'receipt';
+  let m = R.state.money || 'receipt';  if ((m === 'settle' || m === 'pot') && !grp) m = 'receipt';
   const missing = [...new Set([...D0.pre, ...D0.day].map((x) => x.currency).filter((c) => c && c !== 'KRW' && !rate(t, c)))];
-  const items = [['receipt', '영수증'], ['list', '내역']]; if (grp) items.push(['settle', '정산'], ['pot', '공금']);
+  const items = [['receipt', '영수증'], ['list', '내역']]; if (grp) items.push(['settle', '정산'], ['pot', '공금']); items.push(['fx', '환전']);
   return h('div', null,
     missing.length ? h('button', { type: 'button', class: 'banner', onclick: () => go(`#/trip/${t.id}/info`, true) }, `환율 없음 · ${missing.join(', ')}`) : null,
     h('div', { class: 'moneyseg' }, seg(items, m, (k) => { R.state.money = k; rerender(); }, 'big')),
-    m === 'receipt' ? receipt(t, D0) : m === 'list' ? ledger(t, D0) : m === 'pot' ? tabPot(t) : settleView(t),
-    m !== 'settle' && m !== 'pot' ? fab('지출 추가', () => editExpense(t, null, { bucket: status(t) === 'planned' ? 'pre' : 'day', day: status(t) === 'ongoing' ? today() : t.start })) : null);
+    m === 'receipt' ? receipt(t, D0) : m === 'list' ? ledger(t, D0) : m === 'pot' ? tabPot(t) : m === 'fx' ? fxView(t) : settleView(t),
+    m !== 'settle' && m !== 'pot' && m !== 'fx' ? fab('지출 추가', () => editExpense(t, null, { bucket: status(t) === 'planned' ? 'pre' : 'day', day: status(t) === 'ongoing' ? today() : t.start })) : null);
 }
 
 /* ---------- route ---------- */
