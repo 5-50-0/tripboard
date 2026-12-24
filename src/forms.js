@@ -281,9 +281,13 @@ export function editExpense(t, e, preset) {
     amtK.textContent = e.currency !== 'KRW' ? (rate(t, e.currency) ? won(krw(t, v || 0, e.currency)) : '환율 없음') : '';
     if (gf) gf.redraw();
   };
-  const drawCur = () => curBox.replaceChildren(h('div', { class: 'curseg' }, curOpts(t).map((c) => h('button', { type: 'button', 'aria-pressed': String(e.currency === c), onclick: () => { e.currency = c; drawCur(); drawAmt(); } }, c))));
+  const drawCur = () => curBox.replaceChildren(h('div', { class: 'curseg' }, curOpts(t).map((c) => h('button', { type: 'button', 'aria-pressed': String(e.currency === c), onclick: () => { e.currency = c; drawCur(); drawAmt(); drawPay(); } }, c))));
+  /* 결제수단: 외화일 때만. 현금·트래블카드는 환전 잔액에서 빠짐 */
+  const payBox = h('div');
+  if (isNew && !e.pay) e.pay = (R.lastPay && R.lastPay[t.id]) || 'cash';
+  const drawPay = () => { payBox.hidden = e.currency === 'KRW'; payBox.replaceChildren(h('div', { class: 'labeled' }, h('span', null, '결제'), pills([['cash', '현금'], ['card', '트래블카드'], ['other', '그 외 카드']], (k) => e.pay === k, (k) => { e.pay = k; drawPay(); }))); };
   const drawCat = () => catBox.replaceChildren(pills(tripCats(t).includes(e.category) ? tripCats(t).map((c) => [c, c]) : [...tripCats(t), e.category].map((c) => [c, c]), (k) => e.category === k, (k) => { e.category = k; drawCat(); }));
-  drawBucket(); drawCur(); drawCat(); drawAmt();
+  drawBucket(); drawCur(); drawCat(); drawAmt(); drawPay();
   const press = (k) => {
     const last = amt.slice(-1); const cur = amt.split(/[+−×÷]/).pop();
     if (k === 'del') amt = amt.slice(0, -1);
@@ -307,7 +311,7 @@ export function editExpense(t, e, preset) {
     const val = calc(amt); if (amt === '' || val === '') { toast('금액을 넣어 주세요'); return; }
     e.amount = val; e.title = fTitle.value.trim(); e.memo = fMemo.value.trim(); if (e.bucket !== 'day') { e.day = ''; e.paidOn = fPaid.value || ''; } else delete e.paidOn;
     if (gf) gf.collect();
-    R.lastCur = R.lastCur || {}; R.lastCur[t.id] = e.currency;
+    R.lastCur = R.lastCur || {}; R.lastCur[t.id] = e.currency; if (e.currency !== 'KRW' && e.pay) { R.lastPay = R.lastPay || {}; R.lastPay[t.id] = e.pay; }
     t.expenses = t.expenses || []; const i = t.expenses.findIndex((x) => x.id === e.id); if (i >= 0) t.expenses[i] = e; else t.expenses.push(e);
     closeSheet(); saveTrip(t); toast(isNew ? '추가했어요' : '저장했어요');
   };
@@ -315,8 +319,8 @@ export function editExpense(t, e, preset) {
   openSheet({
     head, cls: 'xsheet', onClose: () => document.removeEventListener('keydown', onKey),
     body: h('div', { class: 'xin form', style: 'gap:14px' },
-      h('div', { class: 'amtline' }, curBox, amtBox),
-      catBox,
+      h('div', { class: 'amtline' + (curOpts(t).length > 3 ? ' stack' : '') }, curBox, amtBox),
+      catBox, payBox,
       h('label', { class: 'labeled' }, h('span', null, '내용'), fTitle),
       paidRow,
       h('label', { class: 'labeled' }, h('span', null, '메모'), fMemo),
@@ -327,6 +331,8 @@ export function editExpense(t, e, preset) {
   setKp(isNew);
   for (const f of [fTitle, fMemo, fPaid]) f.addEventListener('focus', () => setKp(false));
 }
+/* 환율 글자: 원화가 끼면 1 외화 = ₩, 외화끼리는 1 큰 단위 = 작은 단위 */
+const fxRateTxt = (a, x, b, y) => (x === 'KRW' ? `1 ${y} = ₩${num(a / b, 2)}` : y === 'KRW' ? `1 ${x} = ₩${num(b / a, 2)}` : a / b >= 1 ? `1 ${y} = ${num(a / b, 4)} ${x}` : `1 ${x} = ${num(b / a, 4)} ${y}`);
 /* ---------- 개인 환전 기록 (정산과 무관) ---------- */
 export const FX_M = [['cash', '현금 환전'], ['card', '카드 충전'], ['atm', 'ATM 인출']];
 export function editFx(t, c) {
@@ -342,7 +348,7 @@ export function editFx(t, c) {
   const showRate = () => {
     const a = +fA.value, b = +fA2.value, x = fC.value, y = fC2.value;
     if (!a || !b || x === y) { rateBox.replaceChildren(h('span', null, '환율'), h('b', null, '—')); return; }
-    const txt = x === 'KRW' ? `1 ${y} = ₩${num(a / b, 2)}` : y === 'KRW' ? `1 ${x} = ₩${num(b / a, 2)}` : `1 ${y} = ${num(a / b, 4)} ${x}`;
+    const txt = fxRateTxt(a, x, b, y);
     rateBox.replaceChildren(h('span', null, '환율'), h('b', null, txt));
   };
   [fA, fA2].forEach((e) => e.addEventListener('input', showRate)); [fC, fC2].forEach((e) => e.addEventListener('change', showRate));
@@ -372,19 +378,31 @@ export function editFx(t, c) {
 
 export function editPot(t, c, kind0) {
   const isNew = !c; const P = people(t); const cur0 = curOpts(t)[1] || 'KRW';
-  c = c ? clone(c) : { id: uid(), kind: kind0 || 'in', person: P[0].id, amount: '', currency: cur0, toAmount: '', toCurrency: curOpts(t)[2] || 'KRW', memo: '', date: today() };
+  c = c ? clone(c) : { id: uid(), kind: kind0 || 'in', person: P[0].id, amount: '', currency: cur0, toAmount: '', toCurrency: curOpts(t)[2] || 'KRW', memo: '', date: today(), fee: '', feeCurrency: 'KRW' };
   let kind = c.kind || 'in';
   const box = h('div', { class: 'form' });
   const fP = select(P.map((p) => [p.id, p.name]), c.person); const fA = numInp(c.amount, { inputmode: 'decimal', 'aria-label': '금액' }); const fC = select(curOpts(t), c.currency);
   const fA2 = numInp(c.toAmount, { inputmode: 'decimal', 'aria-label': '바꾼 금액' }); const fC2 = select(curOpts(t), c.toCurrency || 'KRW');
+  const fF = numInp(c.fee || '', { inputmode: 'decimal', 'aria-label': '수수료' }); const fFC = select(curOpts(t), c.feeCurrency || 'KRW');
+  const fX = select(P.map((p) => [p.id, p.name]), c.by || P[0].id);
+  const rateBox = h('div', { class: 'fxrate' });
+  const showRate = () => {
+    const a = +fA.value, b = +fA2.value, x = fC.value, y = fC2.value;
+    const txt = !a || !b || x === y ? '—' : fxRateTxt(a, x, b, y);
+    rateBox.replaceChildren(h('span', null, '환율'), h('b', null, txt));
+  };
+  [fA, fA2].forEach((x) => x.addEventListener('input', showRate)); [fC, fC2].forEach((x) => x.addEventListener('change', showRate));
   const fM = inp(c.memo, { 'aria-label': '메모' }); const fD = inp(c.date || '', { type: 'date', 'aria-label': '날짜' });
   const draw = () => box.replaceChildren(...[seg([['in', '넣기'], ['fx', '환전']], kind, (k) => { kind = k; draw(); }),
     field('날짜', fD),
     kind === 'in' ? field('넣은 사람', fP) : null,
     h('div', { class: 'amtbox' }, field(kind === 'in' ? '통화' : '낸 통화', fC), field(kind === 'in' ? '금액' : '낸 금액', fA)),
+    kind === 'fx' ? field('바꾼 사람', fX) : null,
     kind === 'fx' ? h('div', { class: 'amtbox' }, field('받은 통화', fC2), field('받은 금액', fA2)) : null,
+    kind === 'fx' ? rateBox : null,
+    kind === 'fx' ? h('div', { class: 'amtbox' }, field('수수료 통화', fFC), field('수수료', fF)) : null,
     field('메모', fM)].filter(Boolean));
-  draw();
+  draw(); showRate();
   openSheet({
     title: '공금', body: box,
     actions: [!isNew ? delBtn('이 공금 기록을 지울까요?', () => { t.pot = (t.pot || []).filter((x) => x.id !== c.id); closeSheet(); saveTrip(t); }) : null,
@@ -392,7 +410,7 @@ export function editPot(t, c, kind0) {
         if (fA.value === '' || (kind === 'fx' && fA2.value === '')) { toast('금액을 넣어 주세요'); return; }
         if (kind === 'fx' && fC.value === fC2.value) { toast('서로 다른 통화를 골라 주세요'); return; }
         Object.assign(c, { kind, amount: +fA.value, currency: fC.value, memo: fM.value.trim(), date: fD.value });
-        if (kind === 'in') { c.person = fP.value; delete c.toAmount; delete c.toCurrency; } else { c.toAmount = +fA2.value; c.toCurrency = fC2.value; delete c.person; }
+        if (kind === 'in') { c.person = fP.value; delete c.toAmount; delete c.toCurrency; } else { c.toAmount = +fA2.value; c.toCurrency = fC2.value; c.by = fX.value; c.fee = fF.value === '' ? 0 : +fF.value; c.feeCurrency = fFC.value; delete c.person; }
         t.pot = t.pot || []; const i = t.pot.findIndex((x) => x.id === c.id); if (i >= 0) t.pot[i] = c; else t.pot.push(c); closeSheet(); saveTrip(t);
       })],
   });

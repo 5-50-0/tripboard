@@ -521,3 +521,10 @@ details.paste summary{font-size:13px;color:var(--mu);cursor:pointer;padding:4px 
 .fxrate{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-radius:10px;background:var(--tile);border:1px dashed var(--line);font-size:13px}
 .fxrate span{color:var(--mu)}
 .fxrate b{font-size:16px;color:var(--am);font-variant-numeric:tabular-nums}
+.whoseg{margin:14px 20px 0}
+.balgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin:14px 20px 0}
+.bal{display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:12px;background:var(--tile);border:1px solid var(--line)}
+.bal .bl{display:flex;justify-content:space-between;align-items:baseline}
+.bal .bl span{font-size:12px;color:var(--mu)}
+.bal .bl b{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.xin .amtline.stack{grid-template-columns:1fr}

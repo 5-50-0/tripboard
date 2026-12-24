@@ -1,6 +1,6 @@
 import {
   h, ic, flap, tripDays, status, today, diffDays, md, mdw, ymd, won, fmtAmt, krw, rate, num, BK, bkCat, tripCats, allCats,
-  isGroup, people, pName, splitShares, payerOf, settleData, potWallet, shortName, haversine, toast, gmapsUrl,
+  isGroup, people, pName, splitShares, payerOf, settleData, potWallet, cashCard, shortName, haversine, toast, gmapsUrl,
 } from './util.js';
 import { D, saveTrip } from './fb.js';
 import { R, go, rerender } from './router.js';
@@ -328,6 +328,7 @@ function tabPot(t) {
       openRec ? h('div', { class: 'wsub' }, w.recs.filter((r) => (r.kind || 'in') === 'in').map((r) => h('button', { type: 'button', class: 'wrec', onclick: () => editPot(t, r) }, h('span', null, `${pName(t, r.person)} 넣음${r.memo ? ' · ' + r.memo : ''}`), h('b', null, fmtAmt(r.amount, r.currency))))) : null,
       w.fxIn || w.fxOut ? line('환전', (w.fxIn - w.fxOut >= 0 ? '+' : '−') + pf(w.cur, Math.abs(w.fxIn - w.fxOut)), '', () => { R.state[k + 'x'] = !R.state[k + 'x']; rerender(); }, !!R.state[k + 'x']) : null,
       R.state[k + 'x'] ? h('div', { class: 'wsub' }, w.recs.filter((r) => r.kind === 'fx').map((r) => h('button', { type: 'button', class: 'wrec', onclick: () => editPot(t, r) }, h('span', null, r.memo || '환전'), h('b', null, `${fmtAmt(r.amount, r.currency)} → ${fmtAmt(r.toAmount, r.toCurrency)}`)))) : null,
+      w.fee ? line('수수료', '−' + pf(w.cur, w.fee), '') : null,
       line('쓴 돈', pf(w.cur, w.spent), w.spentList.length ? `${w.spentList.length}건` : '', w.spentList.length ? () => { R.state[k] = !openSp; rerender(); } : null, openSp),
       openSp ? h('div', { class: 'wsub' }, w.spentList.map((x) => h('button', { type: 'button', class: 'wrec', onclick: () => (x.bk ? editBooking(t, x.o) : editExpense(t, x.o)) }, h('span', null, x.o.title || x.o.category || '—'), h('b', null, fmtAmt(x.o.amount, x.o.currency))))) : null,
       h('div', { class: 'wl wend' }, h('span', { class: 'wk' }, '남은 돈'), h('b', null, pf(w.cur, w.left)), h('small'), h('i')));
@@ -343,7 +344,7 @@ function tabPot(t) {
     if (e.r) {
       const r = e.r; const fx = r.kind === 'fx';
       return h('li', null, h('button', { type: 'button', class: 'plog', onclick: () => editPot(t, r) }, h('span', { class: 'pd' }, md(e.d)),
-        h('span', { class: 'ti' }, h('b', null, fx ? (r.memo || '환전') : `${pName(t, r.person)} 넣음`), h('small', null, fx ? `${fmtAmt(r.amount, r.currency)} → ` : (r.memo || ''))),
+        h('span', { class: 'ti' }, h('b', null, fx ? (r.memo || '환전') : `${pName(t, r.person)} 넣음`), h('small', null, fx ? [`${fmtAmt(r.amount, r.currency)} →`, r.by ? pName(t, r.by) : '', +r.fee ? '수수료 ' + fmtAmt(r.fee, r.feeCurrency || 'KRW') : ''].filter(Boolean).join(' · ') : (r.memo || ''))),
         h('b', { class: 'plus' }, '+' + fmtAmt(fx ? r.toAmount : r.amount, fx ? r.toCurrency : r.currency))));
     }
     const x = e.x;
@@ -390,8 +391,16 @@ function fxView(t) {
     h('span', { class: 'ti' }, h('b', null, (grp ? pName(t, r.person) + ' · ' : '') + (ML[r.method] || '현금 환전')),
       h('small', null, [fmtAmt(r.amount, r.currency) + ' →', +r.fee ? '수수료 ' + fmtAmt(r.fee, r.feeCurrency || 'KRW') : '', r.memo].filter(Boolean).join(' · '))),
     h('b', { class: 'plus' }, '+' + fmtAmt(r.toAmount, r.toCurrency))));
+  /* 맨 위: 통화별 현금·카드 잔액만 */
+  let who = R.state.fxWho || P[0].id; if (!P.some((p) => p.id === who)) who = P[0].id;
+  const bal = cashCard(t, grp ? who : null).filter((b) => Math.abs(b.cash) > 0.005 || Math.abs(b.card) > 0.005);
+  const balEl = h('div', { class: 'balgrid' }, bal.length ? bal.map((b) => h('div', { class: 'bal' }, flap(b.cur, 'am', 12),
+    h('div', { class: 'bl' }, h('span', null, '현금'), h('b', null, num(b.cash, 2))), h('div', { class: 'bl' }, h('span', null, '카드'), h('b', null, num(b.card, 2))))) : h('div', { class: 'empty-row' }, '—'));
+  const openD = !!R.state.fxDetail;
   return h('div', null,
-    h('section', { class: 'sec' }, boardhead('통화별', 'am'), cards.length ? cards : h('div', { class: 'empty-row' }, '—')),
+    grp ? h('div', { class: 'whoseg' }, seg(P.map((p) => [p.id, p.name]), who, (k) => { R.state.fxWho = k; rerender(); })) : null,
+    balEl,
+    cards.length ? h('section', { class: 'sec' }, h('button', { type: 'button', class: 'donetog', 'aria-expanded': String(openD), onclick: () => { R.state.fxDetail = !openD; rerender(); } }, h('span', null, '환율 · 수수료'), ic(openD ? 'up' : 'down', 18)), openD ? cards : null) : null,
     h('section', { class: 'sec', style: 'margin-bottom:24px' }, boardhead('환전 기록', 'am', L.length ? `${L.length}건` : ''), h('ul', { class: 'board' }, L.length ? L.map(row) : h('li', { class: 'empty-row' }, '—'))),
     fab('환전 추가', () => editFx(t, null)));
 }

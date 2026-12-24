@@ -187,15 +187,34 @@ export function flap(txt, color = 'tx', size = 15) {
 
 /* 공금 지갑: 통화별로 모은 돈·환전·쓴 돈·남은 돈. 남은 돈은 넣은 비율(원화 기준)대로 돌려받음 */
 export function potWallet(t) {
-  const P = people(t); const W = new Map(); const get = (c) => { c = c || 'KRW'; if (!W.has(c)) W.set(c, { cur: c, inBy: {}, inSum: 0, fxIn: 0, fxOut: 0, spent: 0, spentList: [], recs: [] }); return W.get(c); };
+  const P = people(t); const W = new Map(); const get = (c) => { c = c || 'KRW'; if (!W.has(c)) W.set(c, { cur: c, inBy: {}, inSum: 0, fxIn: 0, fxOut: 0, fee: 0, spent: 0, spentList: [], recs: [] }); return W.get(c); };
   const cK = {}; let cT = 0;
   for (const r of t.pot || []) {
     if ((r.kind || 'in') === 'in') { const w = get(r.currency); w.inBy[r.person] = (w.inBy[r.person] || 0) + (+r.amount || 0); w.inSum += +r.amount || 0; w.recs.push(r); const k = krw(t, r.amount, r.currency); cK[r.person] = (cK[r.person] || 0) + k; cT += k; }
-    else { const a = get(r.currency); a.fxOut += +r.amount || 0; a.recs.push(r); const b = get(r.toCurrency); b.fxIn += +r.toAmount || 0; b.recs.push(r); }
+    else { const a = get(r.currency); a.fxOut += +r.amount || 0; a.recs.push(r); const b = get(r.toCurrency); b.fxIn += +r.toAmount || 0; b.recs.push(r); if (+r.fee) get(r.feeCurrency || 'KRW').fee += +r.fee; }
   }
   const items = [...(t.bookings || []).filter((b) => +b.amount && !b.noExpense).map((b) => ({ o: b, bk: true })), ...(t.expenses || []).filter((e) => +e.amount).map((e) => ({ o: e }))];
   for (const x of items) if (payerOf(t, x.o) === 'pot') { const w = get(x.o.currency); w.spent += +x.o.amount; w.spentList.push(x); }
   const ratio = Object.fromEntries(P.map((p) => [p.id, cT ? (cK[p.id] || 0) / cT : 1 / P.length]));
-  const list = [...W.values()].map((w) => { const left = w.inSum + w.fxIn - w.fxOut - w.spent; return Object.assign(w, { left, back: Object.fromEntries(P.map((p) => [p.id, left * ratio[p.id]])) }); });
+  const list = [...W.values()].map((w) => { const left = w.inSum + w.fxIn - w.fxOut - w.fee - w.spent; return Object.assign(w, { left, back: Object.fromEntries(P.map((p) => [p.id, left * ratio[p.id]])) }); });
   return { list, ratio, P };
+}
+
+/* 개인 현금·카드 잔액 (통화별, KRW 제외). 환전 기록 + 결제수단을 고른 외화 지출 + 공금에 낸 외화 */
+export function cashCard(t, pid) {
+  const B = new Map(); const g = (c) => { if (!B.has(c)) B.set(c, { cur: c, cash: 0, card: 0 }); return B.get(c); };
+  const me = (id) => !pid || id === pid;
+  for (const r of t.fx || []) {
+    if (!me(r.person)) continue; const m = r.method || 'cash';
+    if (r.currency !== 'KRW') { if (m === 'atm' || m === 'card') g(r.currency).card -= +r.amount || 0; else g(r.currency).cash -= +r.amount || 0; }
+    if (r.toCurrency !== 'KRW') { if (m === 'card') g(r.toCurrency).card += +r.toAmount || 0; else g(r.toCurrency).cash += +r.toAmount || 0; }
+    if (+r.fee && r.feeCurrency && r.feeCurrency !== 'KRW') { if (m === 'cash') g(r.feeCurrency).cash -= +r.fee; else g(r.feeCurrency).card -= +r.fee; }
+  }
+  for (const e of t.expenses || []) {
+    if (!+e.amount || !e.currency || e.currency === 'KRW' || (e.pay !== 'cash' && e.pay !== 'card')) continue;
+    const payer = payerOf(t, e); if (payer === 'pot' || payer === 'each' || !me(payer)) continue;
+    g(e.currency)[e.pay] -= +e.amount;
+  }
+  for (const r of t.pot || []) if ((r.kind || 'in') === 'in' && r.currency && r.currency !== 'KRW' && me(r.person)) g(r.currency).cash -= +r.amount || 0;
+  return [...B.values()];
 }
