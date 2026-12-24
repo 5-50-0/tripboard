@@ -200,7 +200,7 @@ export function potWallet(t) {
   return { list, ratio, P };
 }
 
-/* 개인 현금·카드 잔액 (통화별, KRW 제외). 환전 기록 + 결제수단을 고른 외화 지출 + 공금에 낸 외화 */
+/* 개인 현금·카드 잔액 (통화별, KRW 제외). 환전 기록 + 결제수단을 고른 외화 지출만. 공금과는 무관 */
 export function cashCard(t, pid) {
   const B = new Map(); const g = (c) => { if (!B.has(c)) B.set(c, { cur: c, cash: 0, card: 0 }); return B.get(c); };
   const me = (id) => !pid || id === pid;
@@ -215,6 +215,5 @@ export function cashCard(t, pid) {
     const payer = payerOf(t, e); if (payer === 'pot' || payer === 'each' || !me(payer)) continue;
     g(e.currency)[e.pay] -= +e.amount;
   }
-  for (const r of t.pot || []) if ((r.kind || 'in') === 'in' && r.currency && r.currency !== 'KRW' && me(r.person)) g(r.currency).cash -= +r.amount || 0;
   return [...B.values()];
 }
