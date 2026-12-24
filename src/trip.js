@@ -236,9 +236,9 @@ export function moneyData(t) {
   const pre = [];
   for (const b of t.bookings || []) if (+b.amount && !b.noExpense) pre.push({ auto: true, b, cat: bkCat(t, b), title: b.title || (BK[b.type] || BK.etc).n, amount: +b.amount, currency: b.currency || 'KRW', memo: b.memo, paid: b.paidOn || '' });
   for (const e of t.expenses || []) if (e.bucket !== 'day') pre.push({ e, cat: e.category, title: e.title, amount: +e.amount, currency: e.currency, memo: e.memo, paid: e.paidOn || '' });
-  /* 여행 전체 경비: 경비 항목 순서(항공→교통→숙박…) → 같은 항목 안에서는 결제일 순(결제일 없는 건 그 항목 맨 뒤) */
+  /* 여행 전체 경비: 경비 항목 순서(항공→교통→숙박…)로만 묶고, 같은 항목 안은 넣은 순서 그대로 */
   const CO = allCats(t); const ci = (c) => { const i = CO.indexOf(c); return i < 0 ? 999 : i; };
-  pre.sort((a, b) => ci(a.cat) - ci(b.cat) || (a.paid || '9999').localeCompare(b.paid || '9999'));
+  pre.sort((a, b) => ci(a.cat) - ci(b.cat));
   const day = (t.expenses || []).filter((e) => e.bucket === 'day').map((e) => ({ e, cat: e.category, title: e.title, amount: +e.amount, currency: e.currency, day: e.day, memo: e.memo }));
   const sum = (a) => a.reduce((s, x) => s + krw(t, x.amount, x.currency), 0);
   return { pre, day, preT: sum(pre), dayT: sum(day) };
