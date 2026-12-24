@@ -1,6 +1,6 @@
 import {
   h, ic, flap, tripDays, status, today, diffDays, md, mdw, ymd, won, fmtAmt, krw, rate, num, BK, bkCat, tripCats, allCats,
-  isGroup, people, pName, payerOf, settleData, potWallet, shortName, haversine, toast, gmapsUrl,
+  isGroup, people, pName, splitShares, payerOf, settleData, potWallet, shortName, haversine, toast, gmapsUrl,
 } from './util.js';
 import { D, saveTrip } from './fb.js';
 import { R, go, rerender } from './router.js';
@@ -243,6 +243,15 @@ export function moneyData(t) {
   const sum = (a) => a.reduce((s, x) => s + krw(t, x.amount, x.currency), 0);
   return { pre, day, preT: sum(pre), dayT: sum(day) };
 }
+/* 사람별 실제 부담: 나눈 방식(나만·일부·전원·직접)대로, 낸 사람과 무관하게 각자 몫 */
+function perPerson(t, nd) {
+  const P = people(t); const all = Object.fromEntries(P.map((p) => [p.id, 0])); const day = { ...all };
+  const add = (o, bucketDay) => { const a = krw(t, +o.amount, o.currency || 'KRW'); for (const [id, v] of splitShares(t, o, a, o.currency || 'KRW')) { all[id] += v; if (bucketDay) day[id] += v; } };
+  for (const b of t.bookings || []) if (+b.amount && !b.noExpense) add(b, false);
+  for (const e of t.expenses || []) if (+e.amount) add(e, e.bucket === 'day');
+  return h('div', { class: 'rpp' }, h('div', { class: 'rph' }, h('span', null, '사람별 부담'), h('span', null, '합계'), h('span', null, '1일 평균 (②)')),
+    P.map((p) => h('div', { class: 'rpr' }, h('span', null, p.name), h('span', { class: 'tnum' }, num(all[p.id])), h('span', { class: 'tnum' }, num(nd ? day[p.id] / nd : 0)))));
+}
 function receipt(t, D0) {
   const days = tripDays(t); const total = D0.preT + D0.dayT;
   const byCat = allCats(t).map((c) => ({ c, v: [...D0.pre, ...D0.day].filter((x) => x.cat === c).reduce((s, x) => s + krw(t, x.amount, x.currency), 0) })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v);
@@ -254,7 +263,7 @@ function receipt(t, D0) {
       h('hr'), byCat.length ? byCat.map((x) => rl(x.c, num(x.v))) : rl('—', '0'), h('hr'),
       rl('① 여행 전체 경비', num(D0.preT), 'sm'), rl('② 일자별 사용 경비', num(D0.dayT), 'sm'),
       h('hr', { class: 'dbl' }), rl('총 경비', won(total), 'big'), rl('1일 평균 (②)', num(days.length ? D0.dayT / days.length : 0), 'sm'),
-      n > 1 ? rl(`1인당 (${n}명)`, num(total / n), 'sm') : null,
+      n > 1 ? perPerson(t, days.length) : null,
       h('hr'), days.map((d, i) => { const v = daySpend(t, d); return v ? h('button', { type: 'button', class: 'rl btn', onclick: () => { R.state.day = d; R.state.dayTab = 'spend'; go(`#/trip/${t.id}/plan`, true); } }, h('span', null, `DAY ${i + 1} ${md(d)}`), h('span', { class: 'tnum' }, num(v))) : null; }),
       h('div', { class: 'barcode', 'aria-hidden': 'true' })),
     h('div', { class: 'zig', 'aria-hidden': 'true' }));

@@ -513,3 +513,8 @@ details.paste summary{font-size:13px;color:var(--mu);cursor:pointer;padding:4px 
 .plog .plus{color:var(--am)}
 .ptable.pback li{grid-template-columns:62px repeat(2,minmax(0,1fr))}
 .wallet .wl.wend{background:var(--bg)}.wallet .wl.wend b{color:var(--am);font-size:16px}
+.rpp{margin-top:6px}
+.rph,.rpr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:14px;align-items:baseline}
+.rph{font-size:11px;opacity:.6;padding:6px 0 2px}
+.rph span+span,.rpr span+span{text-align:right;min-width:72px}
+.rpr{font-size:13px;padding:3px 0}
