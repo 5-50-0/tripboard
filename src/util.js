@@ -82,7 +82,7 @@ export function splitShares(t, o, a, cur) {
 }
 export function settleData(t) {
   const P = people(t); const z = () => Object.fromEntries(P.map((p) => [p.id, 0]));
-  const paid = z(), share = z(), contrib = z(), mine = z(); let potSpent = 0, settledN = 0, openN = 0;
+  const paid = z(), share = z(), contrib = z(), mine = z(), sPaid = z(), sShare = z(); let potSpent = 0, settledN = 0, openN = 0;
   const items = [];
   for (const b of t.bookings || []) if (+b.amount && !b.noExpense) items.push({ o: b, amount: +b.amount, cur: b.currency || 'KRW' });
   for (const e of t.expenses || []) if (+e.amount) items.push({ o: e, amount: +e.amount, cur: e.currency || 'KRW' });
@@ -93,12 +93,13 @@ export function settleData(t) {
     if (payer === 'pot') { potSpent += a; for (const [id, v] of sh) share[id] += v; continue; }
     if (payer === 'each') continue;
     const others = [...sh].some(([id, v]) => id !== payer && v > 0.5);
+    if (others) { sPaid[payer] += a; for (const [id, v] of sh) sShare[id] += v; }
     if (others) open.push({ o: it.o, a, payer, settled: !!it.o.settled });
     if (it.o.settled) { settledN++; continue; }
     if (others) openN++;
     paid[payer] += a; for (const [id, v] of sh) share[id] += v;
   }
-  for (const c of t.pot || []) if (contrib[c.person] != null) contrib[c.person] += krw(t, c.amount, c.currency);
+  for (const c of t.pot || []) if ((c.kind || 'in') === 'in' && contrib[c.person] != null) contrib[c.person] += krw(t, c.amount, c.currency);
   const cT = Object.values(contrib).reduce((x, y) => x + y, 0); const left = cT - potSpent;
   const net = {}; for (const p of P) net[p.id] = paid[p.id] + contrib[p.id] - share[p.id] - (cT ? (left * contrib[p.id]) / cT : 0);
   const deb = P.filter((p) => net[p.id] < -0.5).map((p) => ({ id: p.id, v: -net[p.id] })).sort((a, b) => b.v - a.v);
@@ -108,7 +109,7 @@ export function settleData(t) {
     const x = Math.min(deb[i].v, cre[j].v); if (x >= 1) transfers.push({ from: deb[i].id, to: cre[j].id, v: Math.round(x) });
     deb[i].v -= x; cre[j].v -= x; if (deb[i].v < 0.5) i++; if (cre[j].v < 0.5) j++;
   }
-  return { P, paid, share, contrib, mine, cT, potSpent, left, net, transfers, settledN, openN, open };
+  return { P, paid, share, contrib, mine, sPaid, sShare, cT, potSpent, left, net, transfers, settledN, openN, open };
 }
 
 /* time input: 4 digits → HH:MM */
@@ -182,4 +183,19 @@ export function flap(txt, color = 'tx', size = 15) {
   const el = h('span', { class: `flap c-${color}`, style: `--s:${size}px` });
   for (const ch of String(txt)) el.append(h('span', null, ch === ' ' ? ' ' : ch));
   return el;
+}
+
+/* 공금 지갑: 통화별로 모은 돈·환전·쓴 돈·남은 돈. 남은 돈은 넣은 비율(원화 기준)대로 돌려받음 */
+export function potWallet(t) {
+  const P = people(t); const W = new Map(); const get = (c) => { c = c || 'KRW'; if (!W.has(c)) W.set(c, { cur: c, inBy: {}, inSum: 0, fxIn: 0, fxOut: 0, spent: 0, spentList: [], recs: [] }); return W.get(c); };
+  const cK = {}; let cT = 0;
+  for (const r of t.pot || []) {
+    if ((r.kind || 'in') === 'in') { const w = get(r.currency); w.inBy[r.person] = (w.inBy[r.person] || 0) + (+r.amount || 0); w.inSum += +r.amount || 0; w.recs.push(r); const k = krw(t, r.amount, r.currency); cK[r.person] = (cK[r.person] || 0) + k; cT += k; }
+    else { const a = get(r.currency); a.fxOut += +r.amount || 0; a.recs.push(r); const b = get(r.toCurrency); b.fxIn += +r.toAmount || 0; b.recs.push(r); }
+  }
+  const items = [...(t.bookings || []).filter((b) => +b.amount && !b.noExpense).map((b) => ({ o: b, bk: true })), ...(t.expenses || []).filter((e) => +e.amount).map((e) => ({ o: e }))];
+  for (const x of items) if (payerOf(t, x.o) === 'pot') { const w = get(x.o.currency); w.spent += +x.o.amount; w.spentList.push(x); }
+  const ratio = Object.fromEntries(P.map((p) => [p.id, cT ? (cK[p.id] || 0) / cT : 1 / P.length]));
+  const list = [...W.values()].map((w) => { const left = w.inSum + w.fxIn - w.fxOut - w.spent; return Object.assign(w, { left, back: Object.fromEntries(P.map((p) => [p.id, left * ratio[p.id]])) }); });
+  return { list, ratio, P };
 }

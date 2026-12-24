@@ -226,8 +226,8 @@ function groupFields(t, o, getAmt, getCur, isNew) {
         return h('div', { class: 'splitrow' }, h('span'), h('span', null, p.name), x); });
     }
     const ck = st.payer !== 'pot' && st.payer !== 'each' ? checkbox(st.settled, '정산 완료', (v) => { st.settled = v; }) : null;
-    box.replaceChildren(h('section', { style: 'display:flex;flex-direction:column;gap:10px' }, boardhead('낸 사람', 'am'), payer),
-      h('section', { style: 'display:flex;flex-direction:column;gap:10px;margin-top:8px' }, boardhead('나누기', 'gr'), sp, h('div', null, rows)), ck);
+    box.replaceChildren(...[h('section', { style: 'display:flex;flex-direction:column;gap:10px' }, boardhead('낸 사람', 'am'), payer),
+      h('section', { style: 'display:flex;flex-direction:column;gap:10px;margin-top:8px' }, boardhead('나누기', 'gr'), sp, h('div', null, rows)), ck].filter(Boolean));
   };
   draw();
   return {
@@ -327,16 +327,30 @@ export function editExpense(t, e, preset) {
   setKp(isNew);
   for (const f of [fTitle, fMemo, fPaid]) f.addEventListener('focus', () => setKp(false));
 }
-export function editPot(t, c) {
-  const isNew = !c; c = c ? clone(c) : { id: uid(), person: people(t)[0].id, amount: '', currency: curOpts(t)[1] || 'KRW', memo: '' };
-  const fP = select(people(t).map((p) => [p.id, p.name]), c.person); const fA = numInp(c.amount, { inputmode: 'decimal', 'aria-label': '금액' }); const fC = select(curOpts(t), c.currency);
+export function editPot(t, c, kind0) {
+  const isNew = !c; const P = people(t); const cur0 = curOpts(t)[1] || 'KRW';
+  c = c ? clone(c) : { id: uid(), kind: kind0 || 'in', person: P[0].id, amount: '', currency: cur0, toAmount: '', toCurrency: curOpts(t)[2] || 'KRW', memo: '' };
+  let kind = c.kind || 'in';
+  const box = h('div', { class: 'form' });
+  const fP = select(P.map((p) => [p.id, p.name]), c.person); const fA = numInp(c.amount, { inputmode: 'decimal', 'aria-label': '금액' }); const fC = select(curOpts(t), c.currency);
+  const fA2 = numInp(c.toAmount, { inputmode: 'decimal', 'aria-label': '바꾼 금액' }); const fC2 = select(curOpts(t), c.toCurrency || 'KRW');
   const fM = inp(c.memo, { 'aria-label': '메모' });
+  const draw = () => box.replaceChildren(...[seg([['in', '넣기'], ['fx', '환전']], kind, (k) => { kind = k; draw(); }),
+    kind === 'in' ? field('넣은 사람', fP) : null,
+    h('div', { class: 'amtbox' }, field(kind === 'in' ? '통화' : '낸 통화', fC), field(kind === 'in' ? '금액' : '낸 금액', fA)),
+    kind === 'fx' ? h('div', { class: 'amtbox' }, field('받은 통화', fC2), field('받은 금액', fA2)) : null,
+    field('메모', fM)].filter(Boolean));
+  draw();
   openSheet({
-    title: '공금',
-    body: h('div', { class: 'form' }, field('낸 사람', fP), h('div', { class: 'amtbox' }, field('통화', fC), field('금액', fA)), field('메모', fM)),
+    title: '공금', body: box,
     actions: [!isNew ? delBtn('이 공금 기록을 지울까요?', () => { t.pot = (t.pot || []).filter((x) => x.id !== c.id); closeSheet(); saveTrip(t); }) : null,
-      saveBtn('저장', () => { if (fA.value === '') { toast('금액을 넣어 주세요'); return; } Object.assign(c, { person: fP.value, amount: +fA.value, currency: fC.value, memo: fM.value.trim() });
-        t.pot = t.pot || []; const i = t.pot.findIndex((x) => x.id === c.id); if (i >= 0) t.pot[i] = c; else t.pot.push(c); closeSheet(); saveTrip(t); })],
+      saveBtn('저장', () => {
+        if (fA.value === '' || (kind === 'fx' && fA2.value === '')) { toast('금액을 넣어 주세요'); return; }
+        if (kind === 'fx' && fC.value === fC2.value) { toast('서로 다른 통화를 골라 주세요'); return; }
+        Object.assign(c, { kind, amount: +fA.value, currency: fC.value, memo: fM.value.trim() });
+        if (kind === 'in') { c.person = fP.value; delete c.toAmount; delete c.toCurrency; } else { c.toAmount = +fA2.value; c.toCurrency = fC2.value; delete c.person; }
+        t.pot = t.pot || []; const i = t.pot.findIndex((x) => x.id === c.id); if (i >= 0) t.pot[i] = c; else t.pot.push(c); closeSheet(); saveTrip(t);
+      })],
   });
 }
 
@@ -462,7 +476,7 @@ function tripForm(t0) {
   function syncCur() {
     const need = new Set(dest.filter((d) => d.type === 'country').map((d) => CUR_BY_COUNTRY[d.id]).filter((c) => c && c !== 'KRW'));
     for (const c of need) if (!curs.some((x) => x.code === c)) curs.push({ code: c, rate: '' });
-    curs = curs.filter((x) => need.has(x.code) || (x.rate !== '' && x.rate != null));
+    curs = curs.filter((x) => need.has(x.code) || x.manual || (x.rate !== '' && x.rate != null));
   }
   if (kind === 'intl') syncCur();
   const search = inp('', { 'aria-label': kind === 'dom' ? '시·군 검색' : '도시 · 나라 검색', enterkeyhint: 'search' }); const sugg = h('div', { class: 'sugg', hidden: true });
@@ -521,17 +535,25 @@ function tripForm(t0) {
     else destEl = h('div', { style: 'display:flex;flex-direction:column;gap:8px' }, destGroups(dest.filter((d) => d.type !== 'sigun')).map((g) => countryCard(g)));
     const curEl = kind === 'dom' ? null : fieldDiv('환율', h('div', { style: 'display:flex;flex-direction:column;gap:8px' }, curs.map((c) => {
       const r = numInp(c.rate, { inputmode: 'decimal', 'aria-label': `1 ${c.code} 원` }); r.addEventListener('input', () => { c.rate = r.value === '' ? '' : +r.value; });
-      return h('div', { class: 'currow' }, flap(c.code || '---', 'tx', 13), r, h('span', { class: 'muted', style: 'font-size:13px' }, '원'));
-    }), (() => { const x = inp('', { maxlength: '3', autocapitalize: 'characters', 'aria-label': '통화 추가', style: 'width:110px' });
-      x.addEventListener('change', () => { const c = x.value.toUpperCase().trim(); if (/^[A-Z]{3}$/.test(c) && c !== 'KRW' && !curs.some((y) => y.code === c)) { curs.push({ code: c, rate: '' }); draw(); } x.value = ''; });
-      return h('div', { style: 'display:flex;align-items:center;gap:8px' }, h('span', { class: 'lbl' }, '+ 통화'), x); })()));
+      return h('div', { class: 'currow' + (c.manual ? ' m' : '') }, flap(c.code || '---', 'tx', 13), r, h('span', { class: 'muted', style: 'font-size:13px' }, '원'),
+        c.manual ? h('button', { type: 'button', class: 'iconbtn', style: 'width:28px;height:28px', 'aria-label': c.code + ' 빼기', onclick: () => { curs.splice(curs.indexOf(c), 1); draw(); } }, ic('close', 16)) : null);
+    }), (() => {
+      /* 통화 더하기: 자주 쓰는 통화 칩 + 직접 입력(3글자) */
+      const COMMON = ['EUR', 'USD', 'JPY', 'CNY', 'GBP', 'CHF', 'HKD', 'TWD', 'THB', 'VND', 'SGD', 'AUD'];
+      const add = (c) => { c = (c || '').toUpperCase().trim(); if (/^[A-Z]{3}$/.test(c) && c !== 'KRW' && !curs.some((y) => y.code === c)) { curs.push({ code: c, rate: '', manual: true }); draw(); } };
+      const x = h('input', { type: 'text', class: 'tagin', maxlength: '3', autocapitalize: 'characters', 'aria-label': '통화 코드', size: 4 });
+      x.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(x.value); } });
+      x.addEventListener('change', () => add(x.value));
+      return h('div', { class: 'tags' }, COMMON.filter((c) => !curs.some((y) => y.code === c)).slice(0, 6).map((c) => h('button', { type: 'button', class: 'tag pick', onclick: () => add(c) }, '+ ' + c)),
+        h('label', { class: 'tag addtag' }, ic('plus', 14, 2.2), x));
+    })()));
     const pplEl = h('div', { class: 'tags', style: 'gap:6px' }, ppl.map((p, i) => {
       const x = h('input', { ...KO, type: 'text', value: p.name, 'aria-label': i ? '동행자 이름' : '내 이름', size: Math.max(2, (p.name || '').length + 1) }); x.addEventListener('input', () => { p.name = x.value; x.size = Math.max(2, x.value.length + 1); });
       return h('span', { class: 'person' + (i ? '' : ' me') }, x, i ? h('button', { type: 'button', 'aria-label': '빼기', onclick: () => { ppl.splice(i, 1); draw(); } }, '×') : null);
     }), h('button', { type: 'button', class: 'pill dashed', onclick: () => { ppl.push({ id: uid(), name: '' }); draw(); const l = holder.querySelectorAll('.person input'); l[l.length - 1].focus(); } }, '+ 동행자'));
-    holder.replaceChildren(field('여행 이름', fTitle), kindSeg, h('div', { class: 'g2' }, field('출발', fS), field('도착', fE)),
+    holder.replaceChildren(...[field('여행 이름', fTitle), kindSeg, h('div', { class: 'g2' }, field('출발', fS), field('도착', fE)),
       fieldDiv('여행지', h('div', { style: 'display:flex;flex-direction:column;gap:8px' }, destEl, h('label', { class: 'searchbox', style: 'border-color:var(--line)' }, ic('search', 20), search), sugg)),
-      curEl, fieldDiv('함께 가는 사람', pplEl));
+      curEl, fieldDiv('함께 가는 사람', pplEl)].filter(Boolean));
     drawSugg();
   }
   draw();
@@ -540,7 +562,7 @@ function tripForm(t0) {
     const o = Object.assign(t, {
       title: fTitle.value.trim(), kind, start: fS.value, end: fE.value,
       people: ppl.map((p, i) => ({ id: p.id, name: (p.name || '').trim() || (i ? '동행' + i : meName) })).filter((p, i) => i === 0 || p.name),
-      currencies: kind === 'dom' ? [] : curs.filter((c) => c.code).map((c) => ({ code: c.code, rate: c.rate })),
+      currencies: kind === 'dom' ? [] : curs.filter((c) => c.code).map((c) => Object.assign({ code: c.code, rate: c.rate }, c.manual ? { manual: true } : {})),
       dest: dest.filter((d) => (kind === 'dom' ? d.type === 'sigun' : d.type !== 'sigun')),
     });
     o.travelers = o.people.length;
