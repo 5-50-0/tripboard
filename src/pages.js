@@ -89,6 +89,27 @@ async function importFlow() {
       } }, '합치기')],
   });
 }
+/* 기록 추가: 기존 여행에 지출·환전·공금 기록을 덧붙이기만. 이미 있는 id는 건너뜀 */
+const ADD_KEYS = [['expenses', '지출'], ['fx', '환전'], ['pot', '공금'], ['bookings', '예약']];
+async function appendFlow() {
+  const data = await pickFile(); if (!data) return;
+  if (!data || data.kind !== 'append' || !data.tripId) { toast('기록 추가 파일이 아니에요'); return; }
+  const t0 = D.trips.get(data.tripId);
+  if (!t0) { toast('이 기록이 들어갈 여행이 없어요'); return; }
+  const plan = ADD_KEYS.map(([k, l]) => { const have = new Set((t0[k] || []).map((x) => x.id)); const all = (data[k] || []).filter((x) => x && x.id); const add = all.filter((x) => !have.has(x.id)); return { k, l, add, skip: all.length - add.length }; }).filter((p) => p.add.length || p.skip);
+  const total = plan.reduce((a, p) => a + p.add.length, 0);
+  const body = h('div', { class: 'form' },
+    h('div', { style: 'font-weight:700;font-size:16px' }, t0.title || ''),
+    h('ul', { class: 'setlist' }, plan.map((p) => h('li', null, h('div', null, h('span', null, p.l), h('b', null, `+${p.add.length}`), p.skip ? h('small', null, `이미 있음 ${p.skip}`) : null)))));
+  const s = openSheet({
+    title: '기록 추가', body, actions: [h('button', { type: 'button', class: 'btn', onclick: () => s.close() }, '취소'),
+      h('button', { type: 'button', class: 'btn primary', disabled: total ? null : true, onclick: () => {
+        const t = clone(D.trips.get(data.tripId)); if (!t) return;
+        for (const p of plan) { const have = new Set((t[p.k] || []).map((x) => x.id)); t[p.k] = (t[p.k] || []).concat(p.add.filter((x) => !have.has(x.id)).map(clone)); }
+        saveTrip(t); s.close(); toast(`${total}건을 추가했어요`);
+      } }, '추가')],
+  });
+}
 export function viewSettings() {
   const row = (a, b, onclick, cls) => h('li', null, h(onclick ? 'button' : 'div', onclick ? { type: 'button', onclick } : null, h('span', { class: cls || '' }, a), b != null ? h('small', null, b) : null));
   const mode = getMode();
@@ -99,6 +120,7 @@ export function viewSettings() {
     h('section', { class: 'setsec' }, boardhead('백업', 'am'), h('ul', { class: 'setlist' },
       row('전체 백업 파일 저장', `여행 ${D.trips.size} · 장소 ${D.places.length}`, () => backupTrips(tripsSorted(), '트립보드 백업')),
       row('백업 파일 불러오기', null, importFlow),
+      row('기록 추가하기', '기존 여행에 덧붙이기', appendFlow),
       row('여행 아틀라스에서 가져오기', null, importFlow))),
     h('section', { class: 'setsec' }, boardhead('계정', 'mu'), h('ul', { class: 'setlist' },
       row('이름', name || '—', editName),
